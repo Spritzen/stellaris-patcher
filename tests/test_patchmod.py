@@ -2659,6 +2659,124 @@ def test_fix_48_is_left_out_once_the_system_is_defined(game: Game) -> None:
         cold_steel_mix.fix_stewarts_resolve(_stewarts(game, special=GAME_STEWARTS))
 
 
+# Fix 49: Real Space's Dyson Swarm and 4.6.1's Dyson Sphere filter
+
+SWARM_FILE = "common/megastructures/18_dyson_swarm.txt"
+GAME_SWARM = """dyson_swarm_1 = {
+\tbuild_time = 1080
+\ttooltip_system_filter = {
+\t\tsystem_has_dyson_swarm = no
+\t\tsystem_has_dyson_sphere = no
+\t\tis_multiple_star = no
+\t}
+}
+"""
+REAL_SPACE_SWARM = """dyson_swarm_1 = {\r
+\tbuild_time = 1080 # 3 years\r
+\ttooltip_system_filter = {\r
+\t\tsystem_has_dyson_swarm = no\r
+\t\tis_binary_star = no\r
+\t\tis_paired = no\r
+\t}\r
+}\r
+"""
+
+
+def _swarm(game: Game, real_space: str | None) -> Layers:
+    mods: dict[str, dict[str, str]] = {GAME: {SWARM_FILE: GAME_SWARM}}
+    if real_space is not None:
+        mods[cold_steel_mix.REAL_SPACE] = {SWARM_FILE: real_space}
+    return _layers(game, mods)
+
+
+def test_fix_49_adds_the_games_dyson_sphere_line_and_keeps_real_spaces_own(game: Game) -> None:
+    files, notes = cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, REAL_SPACE_SWARM))
+    [(path, swarm)] = files.items()
+    assert path.startswith("common/megastructures/z") and path > SWARM_FILE
+    assert (
+        b"\t\tsystem_has_dyson_swarm = no\n\t\tsystem_has_dyson_sphere = no\n"
+        b"\t\tis_binary_star = no\n\t\tis_paired = no\n\t}"
+    ) in swarm
+    assert b"is_multiple_star" not in swarm and b"# 3 years" in swarm and b"\r" not in swarm
+    assert notes == [
+        "dyson_swarm_1, from Real Space: its tooltip_system_filter gets the game's "
+        "system_has_dyson_sphere"
+    ]
+    assert check_files(files) == []
+
+
+def test_fix_49_is_left_out_once_real_space_has_the_line(game: Game) -> None:
+    real_space = REAL_SPACE_SWARM.replace(
+        "\t\tis_paired = no\r\n", "\t\tis_paired = no\r\n\t\tsystem_has_dyson_sphere = no\r\n"
+    )
+    with pytest.raises(FixError, match="filter has the game's system_has_dyson_sphere"):
+        cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, real_space))
+
+
+def test_fix_49_is_left_out_once_the_swarm_isnt_real_spaces(game: Game) -> None:
+    with pytest.raises(FixError, match="doesn't come from Real Space now"):
+        cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, None))
+
+
+# Fix 50: More Events Mod's Surveyor probe and the game's first-contact story
+
+SURVEYOR_FILE = "events/mem_surveyor.txt"
+SURVEYOR = """namespace = mem_surveyor\r
+country_event = {\r
+\tid = mem_surveyor.3\r
+\ttrigger = {\r
+\t\tFROM = { is_country_type = mem_surveyor_country_green }\r
+\t}\r
+\toption = {\r
+\t\tname = INTERESTING\r
+\t\thidden_effect = {\r
+\t\t\tcountry_event = {\r
+\t\t\t\tid = story.7\r
+\t\t\t\tdays = 2\r
+\t\t\t}\r
+\t\t}\r
+\t}\r
+}\r
+"""
+
+
+def _surveyor(game: Game, surveyor: str) -> Layers:
+    return _layers(game, {cold_steel_mix.MORE_EVENTS: {SURVEYOR_FILE: surveyor}})
+
+
+def test_fix_50_fires_the_story_only_for_normal_empires(game: Game) -> None:
+    files, notes = cold_steel_mix.fix_surveyor_contact(_surveyor(game, SURVEYOR))
+    [(path, data)] = files.items()
+    assert path.startswith("events/!") and path < SURVEYOR_FILE
+    assert data.startswith(b"namespace = mem_surveyor\n\ncountry_event = {\n")
+    assert (
+        b"\t\thidden_effect = {\n\t\t\tif = {\n\t\t\t\tlimit = { is_country_type = default }\n"
+        b"\t\t\t\tcountry_event = {\n\t\t\t\t\tid = story.7\n\t\t\t\t\tdays = 2\n"
+        b"\t\t\t\t}\n\t\t\t}\n\t\t}"
+    ) in data
+    assert b"FROM = { is_country_type = mem_surveyor_country_green }" in data
+    assert notes == ["mem_surveyor.3: fires story.7 only for normal empires"]
+    assert check_files(files) == []
+
+
+def test_fix_50_is_left_out_once_the_mod_checks_the_country_type(game: Game) -> None:
+    checked = SURVEYOR.replace(
+        "\t\tname = INTERESTING", "\t\tname = INTERESTING is_country_type = default"
+    )
+    with pytest.raises(FixError, match=r"fires story\.7 only for one country type now"):
+        cold_steel_mix.fix_surveyor_contact(_surveyor(game, checked))
+    started = SURVEYOR.replace(
+        "\ttrigger = {\r\n", "\ttrigger = {\r\n\t\tis_country_type = default\r\n"
+    )
+    with pytest.raises(FixError, match="starts only for one country type now"):
+        cold_steel_mix.fix_surveyor_contact(_surveyor(game, started))
+
+
+def test_fix_50_is_left_out_once_the_event_fires_no_story(game: Game) -> None:
+    with pytest.raises(FixError, match=r"doesn't fire story\.7 now"):
+        cold_steel_mix.fix_surveyor_contact(_surveyor(game, SURVEYOR.replace("story.7", "story.8")))
+
+
 # Systems defined twice
 
 

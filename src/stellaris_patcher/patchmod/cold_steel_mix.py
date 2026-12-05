@@ -1575,6 +1575,7 @@ HYPER_RELAY = "hyper_relay"
 # build at its own waystation. shrimpAI's copy, from 4.5.1, doesn't.
 # 4.6: "Starbases and some megastructures now provide Ideological Push." The game's
 # Hyper Relay has it in these blocks, and Networked Movement's edict raises it.
+# shrimpAI 2.0.12 has both blocks. The check stays in case a later copy lacks them.
 STATION_MODIFIERS = (b"station_modifier", b"triggered_station_modifier")
 
 
@@ -1622,10 +1623,16 @@ def fix_hyper_relay(layers: Layers) -> Made:
 
 
 def _lacked_blocks(
-    data: bytes, entry: Entry, game_data: bytes, game_entry: Entry, keys: Sequence[bytes]
+    data: bytes,
+    entry: Entry,
+    game_data: bytes,
+    game_entry: Entry,
+    keys: Sequence[bytes],
+    gap: bytes = b"\n\n",
 ) -> tuple[list[tuple[int, int, bytes]], list[str]]:
     """Edits adding the game's blocks named in `keys` that a mod's copy lacks, each
-    after the last block before it in the game's that the copy has, and their names."""
+    after the last block before it in the game's that the copy has, `gap` before
+    each, and their names."""
     mine = children(data, entry)
     have = {c.key for c in mine}
     inserts: dict[int, list[bytes]] = {}
@@ -1642,8 +1649,7 @@ def _lacked_blocks(
         return [], []
     indent = _indent(data, mine[0]) if mine else b"\t"
     edits = [
-        (at, at, b"".join(b"\n\n" + indent + text for text in texts))
-        for at, texts in inserts.items()
+        (at, at, b"".join(gap + indent + text for text in texts)) for at, texts in inserts.items()
     ]
     return edits, names
 
@@ -3109,10 +3115,11 @@ def fix_quaternary_stars(layers: Layers) -> Made:
 
 TRIGGERS = "common/scripted_triggers"
 STARBASE_COMPONENTS, ARKSHIPS = "ship_uses_starbase_components", "is_arkship_ship"
-# Starbase Extended 1.3.6 adds the game's tier-3 arkships to its copy of the game's
-# trigger, next to ACoT's tier-4 ones. The trigger offers the game's starbase
-# combat computers, and an arkship's actions are all on its own computer. ACoT's
-# 28 sizes, without ACoT, each log at every one of the trigger's 61 uses.
+# ACoT's sizes in Starbase Extended's copy of the game's trigger, 21 since 1.3.7,
+# each log at every one of the trigger's 61 uses without ACoT. 1.3.6 also named the
+# game's tier-3 arkships, so they were offered the game's starbase combat computers,
+# which lack every arkship action. 1.3.7 dropped them. The arkship check stays in
+# case they come back.
 _SHIP_SIZE = re.compile(rb"\bis_ship_size\s*=\s*(\w+)")
 
 
@@ -3434,6 +3441,87 @@ def fix_stewarts_resolve(layers: Layers) -> Made:
     return files | trinary, [f"{STEWARTS_RESOLVE}, from the game", note]
 
 
+# 49. Real Space's Dyson Swarm lists Dyson Sphere systems
+
+
+DYSON_SWARM, SWARM_FILTER = "dyson_swarm_1", b"tooltip_system_filter"
+# 4.6.1: "Systems with Dyson Sphere are no longer listed in the potential systems to
+# build Dyson Swarms in." Real Space's copy of the game's whole file, from 4.5.2,
+# lacks this line in its filter. Its own star checks stay.
+SWARM_FILTER_LINES = (b"system_has_dyson_sphere",)
+
+
+def fix_dyson_swarm_filter(layers: Layers) -> Made:
+    """Real Space's first Dyson Swarm, in a file that sorts last, with each of
+    SWARM_FILTER_LINES its tooltip filter lacks, from the game's filter."""
+    found = _last_definition(layers, MEGASTRUCTURES, DYSON_SWARM)
+    if found is None or found[0] != REAL_SPACE:
+        raise FixError(f"{DYSON_SWARM} doesn't come from Real Space now.")
+    _, data, entry = found
+    game_data, game_entry = _game_entry(layers, MEGASTRUCTURES, DYSON_SWARM)
+    game_filter = _child(game_data, game_entry, SWARM_FILTER)
+    edits, names = _lacked_blocks(
+        data, _child(data, entry, SWARM_FILTER), game_data, game_filter, SWARM_FILTER_LINES, b"\n"
+    )
+    if not edits:
+        raise FixError(
+            f"Real Space's {DYSON_SWARM} filter has the game's "
+            f"{', '.join(k.decode() for k in SWARM_FILTER_LINES)}, or the game's lacks it, now."
+        )
+    text = b"# Real Space's Dyson Swarm, which lists no Dyson Sphere system, as in 4.6.1\n"
+    text += _copy(layers, data, entry, _mended(data, entry, edits))
+    return {_last_file(layers, MEGASTRUCTURES, "dyson_swarm"): text}, [
+        f"{DYSON_SWARM}, from Real Space: its {SWARM_FILTER.decode()} gets the game's "
+        f"{', '.join(names)}"
+    ]
+
+
+# 50. More Events Mod's Surveyor probe gives pirates the game's first-contact story
+
+
+SURVEYOR_CONTACT = "mem_surveyor.3"  # on_first_contact with its probe. Fires story.7
+# The game fires its story.7 from action.635 only for a normal empire. Each of its
+# options needs an ethic or a civic, so a pirate who meets the probe gets none, and
+# the game logs "has no valid options". Only the call is wrapped: the event's flag
+# also lets the probe contact other country types later, as More Events Mod chose.
+FIRST_CONTACT_STORY = b"story.7"
+NORMAL_COUNTRY = b"is_country_type = default"
+
+
+def fix_surveyor_contact(layers: Layers) -> Made:
+    """A copy of the event, in a file that sorts first, whose call to the game's
+    first-contact story is wrapped in an `if` for normal empires, as the game's
+    own call is."""
+    data, entry = _event_entry(layers, SURVEYOR_CONTACT)
+    calls = [
+        c
+        for c in _descendants(data, entry, b"country_event")
+        if value_of(data, c, b"id") == FIRST_CONTACT_STORY
+    ]
+    if not calls:
+        raise FixError(f"{SURVEYOR_CONTACT} doesn't fire {FIRST_CONTACT_STORY.decode()} now.")
+    trigger = next((c for c in children(data, entry) if c.key == b"trigger" and c.block), None)
+    if trigger and any(c.key == b"is_country_type" for c in children(data, trigger)):
+        raise FixError(f"{SURVEYOR_CONTACT} starts only for one country type now.")
+    edits: list[tuple[int, int, bytes]] = []
+    for call in calls:
+        before = _COMMENT.sub(b"", data[entry.start : call.start])
+        if b"is_country_type" in before.rpartition(b"option")[2]:
+            continue  # already checked in its option
+        indent = _line_indent(data, call.start)
+        opening = b"if = {\n" + indent + b"\tlimit = { " + NORMAL_COUNTRY + b" }\n" + indent + b"\t"
+        call_text = data[call.start : call.end].replace(b"\n", b"\n\t")
+        edits.append((call.start, call.end, opening + call_text + b"\n" + indent + b"}"))
+    if not edits:
+        story = FIRST_CONTACT_STORY.decode()
+        raise FixError(f"{SURVEYOR_CONTACT} fires {story} only for one country type now.")
+    namespace = SURVEYOR_CONTACT.rpartition(".")[0]
+    body = _copy(layers, data, entry, _mended(data, entry, edits))
+    note = f"{SURVEYOR_CONTACT}: fires {FIRST_CONTACT_STORY.decode()} only for normal empires"
+    text = f"namespace = {namespace}\n\n".encode() + body
+    return {_first_file(layers, "events", "surveyor"): text}, [note]
+
+
 # The playset's problems the patch leaves to the mods' authors, for the Workshop
 # page. Each is a mod's own bug, too big to copy or soon to be fixed upstream.
 # Drop a line once its mod has fixed it.
@@ -3445,8 +3533,8 @@ LEFT_TO_AUTHORS: tuple[str, ...] = ()
 FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
     ("Species and traits", (18, 19, 27, 42)),
     ("Planets and buildings", (37, 41)),
-    ("Events and stories", (6, 11, 12, 26, 38, 40)),
-    ("Galaxy and systems", (5, 28, 43, 45, 47, 48)),
+    ("Events and stories", (6, 11, 12, 26, 38, 40, 50)),
+    ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49)),
     ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44)),
     ("Graphics and camera", (1, 4, 46)),
     ("Text and translations", (7, 10, 25, 36)),
@@ -3703,11 +3791,7 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
     ),
     (
         44,
-        (
-            "Tier-3 arkships keep their own combat computer and reactor with Starbase "
-            "Extended, so they keep every arkship action, and its ACoT ship sizes no longer "
-            "log errors without ACoT"
-        ),
+        ("Starbase Extended's ACoT ship sizes no longer log errors without ACoT"),
         fix_starbase_components,
         (STARBASE_EXTENDED,),
     ),
@@ -3744,5 +3828,19 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         ),
         fix_stewarts_resolve,
         (REAL_SPACE,),
+    ),
+    (
+        49,
+        "Real Space's Dyson Swarm no longer lists systems with a Dyson Sphere as places to "
+        "build one, as in 4.6.1",
+        fix_dyson_swarm_filter,
+        (REAL_SPACE,),
+    ),
+    (
+        50,
+        "More Events Mod's Surveyor probe no longer starts the game's first-contact story for "
+        "pirates, who have no option to pick in it",
+        fix_surveyor_contact,
+        (MORE_EVENTS,),
     ),
 )
