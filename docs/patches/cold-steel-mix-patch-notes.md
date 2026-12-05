@@ -18,9 +18,10 @@ them.
 
 ## 5 December 2026, 17:54
 
-Built from the work on top of `e493405`: fixes 49 and 50, and fixes 28 and
-44 reworded after Smarter Hyper Relays 2.0.12 and Starbase Extended 1.3.7.
-That work wasn't committed yet. The patch has 72 files.
+Built from the work merged as `0fb40cb`: fixes 49 and 50, and fixes 28
+and 44 reworded after Smarter Hyper Relays 2.0.12 and Starbase Extended
+1.3.7. The build came before the merge, from the same files. The patch has
+72 files.
 
 ```text
 2026.12.05
