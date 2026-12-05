@@ -80,6 +80,13 @@ it, and what to do. File them under `reports/<playset>/YYYY-MM/`, named
 | [2026-11-28-twelve-years-4.6.0.md](reports/cold-steel-mix/2026-11/2026-11-28-twelve-years-4.6.0.md) | New galaxy as the Divine Elven Order, twelve years, a game the user will continue. 74 problems, 24 in play, and nothing looked wrong. Two new kinds, both the game's own and harmless: 8 message titles at the main menu with nothing to name, and the Mindwarden enclave selling Zro to itself. No mod updated since the last run, and the patch matches the code. No fix proposed |
 | [2026-11-29-ui-overhaul-dynamic-4.6-update.md](reports/cold-steel-mix/2026-11/2026-11-29-ui-overhaul-dynamic-4.6-update.md) | Update check. No game update, and UI Overhaul Dynamic and Extended Topbar only. UI Overhaul Dynamic's window tabs use the game's Z, X, C and V shortcuts again, its Manage Faction window is restyled, and it defines the megastructure upgrade entry the game asks for. Extended Topbar supports 4.6 and renames its resource groups with the game's `tb_` prefix. Neither touches the patch, and a fresh build is the written patch. Dev Diary #442 previews 4.6.1 and 4.6.2, not yet released. The Cold Steel build predates both updates. No fix proposed |
 
+#### 2026-12
+
+| Report | Summary |
+|---|---|
+| [2026-12-05-4.6.1-update.md](reports/cold-steel-mix/2026-12/2026-12-05-4.6.1-update.md) | Update check. Stellaris 4.6.1 and nine mod updates. All 35 fixes build, and nothing breaks. Real Space's Dyson Swarm still lists Dyson Sphere systems in its tooltip, against a 4.6.1 fix: fix 49, added after the report, mends it. Starbase Extended 1.3.7 drops the tier-3 arkships from its starbase trigger and Smarter Hyper Relays 2.0.12 adds Ideological Push, so fixes 44 and 28 shrink: both were reworded after it. More Events Mod moves its Lost Emperor system, which may end its spawn error. A fresh build differs by one duplicate line. The Cold Steel build predates every update |
+| [2026-12-05-ten-years-4.6.1.md](reports/cold-steel-mix/2026-12/2026-12-05-ten-years-4.6.1.md) | New galaxy as the Kilik Cooperative, ten years, the first run on 4.6.1 with fix 49 and nine mod updates: 59 problems, 6 in play, nothing looked wrong. 4.6.1's overlord holdings file ends the 21 holding errors. New: More Events Mod's Surveyor probe fires the game's first-contact story for pirates, who have no ethics, so it logs 2 entries; fix 50, added after the report, checks for a normal empire. Fix 49's Dyson Swarm wins. The Lost Emperor didn't roll |
+
 The two reports marked "From Cold Steel" were copied from it: "Decision N" in
 them means Cold Steel's decisions, not ours.
 

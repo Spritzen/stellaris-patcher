@@ -16,6 +16,30 @@ them.
   again with Steam's Edit.
 - The history starts at the 4.5.2 update. Earlier uploads weren't copied.
 
+## 5 December 2026, 17:54
+
+Built from the work on top of `e493405`: fixes 49 and 50, and fixes 28 and
+44 reworded after Smarter Hyper Relays 2.0.12 and Starbase Extended 1.3.7.
+That work wasn't committed yet. The patch has 72 files.
+
+```text
+2026.12.05
+
+Updated for Stellaris 4.6.1, and checked with Stellar AI 0.21.1, Starbase Extended 1.3.7, Smarter Hyper Relays 2.0.12, More Events Mod and Planetary Diversity's updates of 29 November. Two new fixes: Real Space's Dyson Swarm and More Events Mod's Surveyor probe.
+
+Real Space 4.0
+The Dyson Swarm no longer lists systems with a Dyson Sphere among the best places to build one, as in 4.6.1.
+
+More Events Mod
+The Surveyor probe no longer starts the game's first-contact story for pirates, who have no option to pick in it.
+
+Starbase Extended 3.0
+Starbase Extended 1.3.7 now keeps tier-3 arkships' own combat computer and reactor itself, so the patch no longer changes them. The patch still keeps its ACoT ship sizes from filling the error log when ACoT isn't loaded.
+
+Smarter Hyper Relays (shrimpAI)
+Smarter Hyper Relays 2.0.12 now gives Hyper Relays 4.6's Ideological Push itself. The patch still lets Nomadic empires build one at their own waystation before surveying the whole system.
+```
+
 ## 25 November 2026, 18:56
 
 Built from `89e6ef7`, with the Left to the authors line dropped. That
