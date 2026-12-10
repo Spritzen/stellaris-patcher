@@ -188,12 +188,13 @@ written by hand, one line per problem.
 | `common/inline_scripts/mem_ancestors_grudge/random_leader.txt` | More Events Mod's whole file, with 4 lines added |
 | `events/!!_stellaris_patcher_cold_steel_mix_astral_tales.txt` | One of More Events Mod's events, with one line added |
 | `events/!!_stellaris_patcher_cold_steel_mix_surveyor.txt` | One of More Events Mod's events, with one call wrapped in a check |
+| `events/!!_stellaris_patcher_cold_steel_mix_rift_rewards.txt` | Four of More Events Mod's War Zone rift events, with one call moved into `explorer = { }` in each |
 | `common/buildings/~~_stellaris_patcher_cold_steel_mix_gaia_seeders.txt` | Planetary Diversity's four Gaia Seeders, with Stellar AI's `allow` in each |
 | `common/traits/!!_stellaris_patcher_cold_steel_mix_volcanic_climate_mods.txt` and its `zz_` twin | Planetary Diversity's copy of the game's Volcanic Climate Mods, with its ash and magma worlds added |
 | `common/scripted_triggers/zzzz_stellaris_patcher_cold_steel_mix_starbase_components.txt` | Starbase Extended 3.0's `ship_uses_starbase_components`, with 21 lines taken out |
 
 The game's own files are fine to ship in a mod. The others need their
-authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40–42, 44, 49, 50 left out.
+authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40–42, 44, 49, 50, 54 left out.
 
 ## What each fix does
 
@@ -238,6 +239,7 @@ authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40�
 | 50 | More Events Mod's `mem_surveyor.3` runs on `on_first_contact` with its Surveyor probe, for any country, and fires the game's first-contact story `story.7`. The game fires that story only for a normal empire. Each of its options needs an ethic or one of two civics, so a pirate who meets the probe has none: `story.7 has no valid options` (2 entries) | A copy of the event in a `!!_` file, with its call to `story.7` wrapped in `if = { limit = { is_country_type = default } }`, as the game's own `action.635` checks. The rest of the event stays, so other country types still flag the probe as seen and can be contacted later, as More Events Mod chose. Left out once the event fires no `story.7`, or checks the country type in its trigger or the call's option ([decision 76](../decisions.md)) |
 | 51 | 4.6.2 split the game's `create_ratling_species_effect` into a Ketling effect and `create_racket_species_effect`, and its own Caravaneer system calls the new name. Real Space 4.0 ships a whole copy of that file from before 4.6.2 and still calls the old name, which nothing defines now, so the Caravaneers' third fleet, the Racket, gets no species | A scripted effect file that defines each old name a mod still uses as a call to the game's new one, as fix 45 does for triggers. Only the game's names, so no mod's work is shipped. Left out once no mod uses an old name, or a mod defines it ([decision 77](../decisions.md)) |
 | 52 | 4.6.2 raised `tech_housing_2`'s housing on the hive and machine city districts from 100 to 200, so gestalt empires get 300 from the techline, not 200. More Arcologies ships a whole copy of the game's `00_urban_districts.txt` from 4.6.1, with its own names added to `district_city` only. Its `district_hive` and `district_nexus` keep the old 100 | The game's copy of each urban district whose More Arcologies copy differs from it only in a housing tech bonus, unchanged, in a `zz_` file: districts go to the last definition. Today `district_hive` and `district_nexus`. Only the game's text is shipped. A district More Arcologies changes beyond its housing is left to it. Left out once More Arcologies' copies have the game's housing ([decision 77](../decisions.md)) |
+| 54 | More Events Mod's War Zone astral rift calls the game's `astral_thread_large_reward` straight in the `after` block of four events, `mem_rift_warzone.60`, `.71`, `.80` and `.81`. An `after` block runs in the rift's scope, and the reward gives a country astral threads, so it does nothing there. The game's own rift events, and More Events Mod's other reward calls, are inside `explorer = { }`. 4.6.2 logs each call at game start (24 entries) | A copy of each such event in a `!!_` file, with each reward call in its `after` block moved into `explorer = { }`. The rest of each event stays. Found by scanning More Events Mod's rift events, so a new one is covered too. Left out once no rift event calls a reward straight in `after` ([decision 78](../decisions.md)) |
 
 ### Notes
 
@@ -275,6 +277,10 @@ Cold Steel's health check passes.
 
 These weren't seen in game yet:
 
+- More Events Mod's War Zone rift gives astral threads at the end of
+  `mem_rift_warzone.60`, `.71`, `.80` and `.81`, and the log has no
+  `Wrong scope for effect 'add_resource'` from `mem_wargames.txt` at game
+  start (fix 54). Not yet seen.
 - The bureaucrats' unity line in a planet's tooltip names the job, and the
   error log has no `GetAdministratorPluralWithIcon` (fix 10).
 - Planets look right at every system zoom step (fix 4).

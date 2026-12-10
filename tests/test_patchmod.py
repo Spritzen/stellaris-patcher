@@ -2870,6 +2870,31 @@ def test_fix_52_ships_the_games_district_where_only_its_housing_lags(game: Game)
     assert check_files(files) == []
 
 
+def test_fix_52_defines_each_variable_once_for_both_districts(game: Game) -> None:
+    game_urban = GAME_URBAN + _district("district_nexus", 200)
+    arcologies = (
+        "@city_time = 480\n" + _district("district_hive", 100) + _district("district_nexus", 100)
+    )
+    layers = _layers(
+        game, {GAME: {URBAN: game_urban}, cold_steel_mix.MORE_ARCOLOGIES: {URBAN: arcologies}}
+    )
+    files, _ = cold_steel_mix.fix_gestalt_housing(layers)
+    [data] = files.values()
+    assert data.count(b"@city_time") == 3  # one definition, two uses
+    assert b"@city_time = 480\n\ndistrict_hive = {" in data
+    assert b"}\n\ndistrict_nexus = {" in data
+    assert check_files(files) == []
+
+
+def test_joined_copies_that_disagree_on_a_variable_fail() -> None:
+    first = b"@cost = 1\n\na = { cost = @cost }\n"
+    with pytest.raises(FixError, match="Two copies set @cost, to 1 and 2"):
+        cold_steel_mix._joined([first, b"@cost = 2\n\nb = { cost = @cost }\n"])
+    assert cold_steel_mix._joined([first, first.replace(b"a =", b"b =")]) == (
+        b"@cost = 1\n\na = { cost = @cost }\n\nb = { cost = @cost }\n"
+    )
+
+
 def test_fix_52_is_left_out_once_the_housing_matches_or_the_mod_changes_more(
     game: Game,
 ) -> None:
@@ -2878,6 +2903,56 @@ def test_fix_52_is_left_out_once_the_housing_matches_or_the_mod_changes_more(
     own = "@city_time = 480\n" + _district("district_hive", 100, "\n\tconvert_to = { mine }")
     with pytest.raises(FixError, match="have the game's housing, or change more than it"):
         cold_steel_mix.fix_gestalt_housing(_urban(game, own))
+
+
+# Fix 54: More Events Mod's War Zone rift rewards and the rift's scope
+
+WARGAMES_FILE = "events/mem_wargames.txt"
+WARGAMES = """namespace = mem_rift_warzone\r
+astral_rift_event = {\r
+\tid = mem_rift_warzone.60\r
+\tastral_rift = yes\r
+\tafter = {\r
+\t\thidden_effect = { finish_astral_rift = yes }\r
+\t\tastral_thread_large_reward = yes\r
+\t}\r
+}\r
+astral_rift_event = {\r
+\tid = mem_rift_warzone.61\r
+\tafter = {\r
+\t\texplorer = {\r
+\t\t\tastral_thread_medium_reward = yes\r
+\t\t}\r
+\t}\r
+}\r
+"""
+
+
+def _wargames(game: Game, wargames: str) -> Layers:
+    return _layers(game, {cold_steel_mix.MORE_EVENTS: {WARGAMES_FILE: wargames}})
+
+
+def test_fix_54_gives_the_reward_to_the_explorer(game: Game) -> None:
+    files, notes = cold_steel_mix.fix_rift_rewards(_wargames(game, WARGAMES))
+    [(path, data)] = files.items()
+    assert path.startswith("events/!") and path < WARGAMES_FILE
+    assert data.startswith(b"namespace = mem_rift_warzone\n\nastral_rift_event = {\n")
+    assert (
+        b"\t\thidden_effect = { finish_astral_rift = yes }\n"
+        b"\t\texplorer = {\n\t\t\tastral_thread_large_reward = yes\n\t\t}\n\t}"
+    ) in data
+    assert b"mem_rift_warzone.61" not in data
+    assert notes == ["mem_rift_warzone.60: astral_thread_large_reward goes to the explorer"]
+    assert check_files(files) == []
+
+
+def test_fix_54_is_left_out_once_every_reward_goes_to_a_country(game: Game) -> None:
+    mended = WARGAMES.replace(
+        "\t\tastral_thread_large_reward = yes\r\n",
+        "\t\texplorer = { astral_thread_large_reward = yes }\r\n",
+    )
+    with pytest.raises(FixError, match="gives a reward to the rift itself now"):
+        cold_steel_mix.fix_rift_rewards(_wargames(game, mended))
 
 
 # Systems defined twice
