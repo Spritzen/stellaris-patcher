@@ -1010,6 +1010,26 @@ def _copy(layers: Layers, data: bytes, entry: Entry, body: bytes) -> bytes:
     return text.replace(b"\r\n", b"\n") + b"\n"
 
 
+def _joined(copies: list[bytes]) -> bytes:
+    """Copies made by `_copy`, in one file, with each variable they define
+    there once, at the top. Raises FixError if two copies give a variable
+    different values."""
+    header: dict[bytes, bytes] = {}
+    bodies: list[bytes] = []
+    for copy in copies:
+        entries = scan(copy)
+        for e in entries:
+            if e.key.startswith(b"@") and not e.block:
+                value = copy[e.value : e.end].strip()
+                if header.setdefault(e.key, value) != value:
+                    name, first = e.key.decode(), header[e.key].decode()
+                    raise FixError(f"Two copies set {name}, to {first} and {value.decode()}.")
+        start = next((e.start for e in entries if e.block or not e.key.startswith(b"@")), 0)
+        bodies.append(copy[start:])
+    top = b"".join(name + b" = " + value + b"\n" for name, value in header.items())
+    return (top + b"\n" if top else b"") + b"\n".join(bodies)
+
+
 def _copied_variables(
     layers: Layers, data: bytes, entry: Entry, body: bytes
 ) -> list[tuple[str, str]]:
@@ -1448,7 +1468,7 @@ def fix_under_blanket(layers: Layers) -> Made:
             "its traits, now."
         )
     namespace = BLANKET_PICKS.rpartition(".")[0]
-    text = f"namespace = {namespace}\n\n".encode() + b"\n".join(events)
+    text = f"namespace = {namespace}\n\n".encode() + _joined(events)
     return {_first_file(layers, "events", "under_blanket"): text}, notes
 
 
@@ -3104,7 +3124,7 @@ def fix_quaternary_stars(layers: Layers) -> Made:
             raise FixError(f"{name} names planet classes nothing defines: {', '.join(unknown)}.")
         bodies.append(_copy(layers, data, entry, body))
     text = b"# The game's 4.5.3 four-star classes, which Real Space's star classes lack\n"
-    text += b"\n".join(bodies)
+    text += _joined(bodies)
     return {f"{STAR_CLASSES}/{TAIL}_quaternary_stars.txt": text}, [
         f"{name}, from the game" for name in missing
     ]
@@ -3647,8 +3667,71 @@ def fix_gestalt_housing(layers: Layers) -> Made:
             "More Arcologies' urban districts have the game's housing, or change more than it, now."
         )
     notes += [f"{name} left to More Arcologies: it changes more than the housing" for name in left]
-    text = b"# The game's urban districts, with 4.6.2's gestalt housing\n" + b"\n".join(copies)
+    text = b"# The game's urban districts, with 4.6.2's gestalt housing\n" + _joined(copies)
     return {_last_file(layers, DISTRICTS, "gestalt_housing"): text}, notes
+
+
+# 54. More Events Mod's War Zone rift gives four of its rewards to the rift
+
+
+RIFT_EVENT = b"astral_rift_event"
+_REWARD = re.compile(rb"astral_thread_\w+_reward")
+# The game's astral_thread_*_reward effects give a country astral threads. A rift
+# event's `after` block runs in the rift's scope, so the game's own rift events
+# call them inside `explorer = { }`, the country exploring it. Four of More Events
+# Mod's War Zone events call one straight in `after`, where it does nothing. 4.6.2
+# logs each call at game start.
+
+
+def fix_rift_rewards(layers: Layers) -> Made:
+    """A copy of each More Events Mod rift event whose `after` block calls an
+    astral thread reward in the rift's scope, in a file that sorts first, with
+    the call moved into `explorer = { }`, as the game's own rift events do."""
+    wanted: list[str] = []
+    for path in layers.paths(MORE_EVENTS, "events"):
+        data = layers.read(MORE_EVENTS, path)
+        if b"astral_thread_" in data:
+            wanted += [
+                (value_of(data, e, b"id") or b"").decode()
+                for e in scan(data)
+                if e.key == RIFT_EVENT and e.block and _rift_rewards(data, e)
+            ]
+    copies: list[bytes] = []
+    namespaces: list[str] = []
+    notes: list[str] = []
+    for event_id in dict.fromkeys(wanted):
+        try:
+            data, entry = _event_entry(layers, event_id)
+        except FixError as why:
+            notes.append(f"{why} Skipped.")
+            continue
+        edits: list[tuple[int, int, bytes]] = []
+        for call in _rift_rewards(data, entry):
+            indent = _line_indent(data, call.start)
+            moved = b"explorer = {\n" + indent + b"\t" + data[call.start : call.end]
+            edits.append((call.start, call.end, moved + b"\n" + indent + b"}"))
+        if not edits:
+            continue
+        copies.append(_copy(layers, data, entry, _mended(data, entry, edits)))
+        namespaces.append(event_id.rpartition(".")[0])
+        rewards = ", ".join(sorted({c.key.decode() for c in _rift_rewards(data, entry)}))
+        notes.append(f"{event_id}: {rewards} goes to the explorer")
+    if not copies:
+        raise FixError("No More Events Mod rift event gives a reward to the rift itself now.")
+    top = "".join(f"namespace = {n}\n" for n in dict.fromkeys(namespaces))
+    text = f"{top}\n".encode() + _joined(copies)
+    return {_first_file(layers, "events", "rift_rewards"): text}, notes
+
+
+def _rift_rewards(data: bytes, entry: Entry) -> list[Entry]:
+    """The astral thread rewards `entry`'s `after` blocks call in the rift's scope."""
+    return [
+        call
+        for after in children(data, entry)
+        if after.key == b"after" and after.block
+        for call in children(data, after)
+        if _REWARD.fullmatch(call.key)
+    ]
 
 
 # The playset's problems the patch leaves to the mods' authors, for the Workshop
@@ -3662,7 +3745,7 @@ LEFT_TO_AUTHORS: tuple[str, ...] = ()
 FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
     ("Species and traits", (18, 19, 27, 42)),
     ("Planets and buildings", (37, 41, 52)),
-    ("Events and stories", (6, 11, 12, 26, 38, 40, 50)),
+    ("Events and stories", (6, 11, 12, 26, 38, 40, 50, 54)),
     ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49, 51)),
     ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44)),
     ("Graphics and camera", (1, 4, 46)),
@@ -3985,5 +4068,12 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         "Arcologies: 300 for gestalt empires, not 200",
         fix_gestalt_housing,
         (MORE_ARCOLOGIES,),
+    ),
+    (
+        54,
+        "More Events Mod's War Zone astral rift gives all its astral thread rewards: four of its "
+        "steps gave them to the rift, not to the empire exploring it",
+        fix_rift_rewards,
+        (MORE_EVENTS,),
     ),
 )
