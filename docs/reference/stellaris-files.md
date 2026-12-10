@@ -1,7 +1,7 @@
 # Where Stellaris keeps things
 
 Checked against the real install of the native Linux build, last on
-**v4.6.0** (2026-11-24). Paths are shown with the container's environment
+**v4.6.2** (2026-12-10). Paths are shown with the container's environment
 variables, which are the same paths as on the host.
 
 ## Game install (read-only)
@@ -12,7 +12,7 @@ variables, which are the same paths as on the host.
 |---|---|
 | `stellaris` | The game program |
 | `dowser` | The Paradox launcher. Its process name is how we tell it's open |
-| `launcher-settings.json` | Game version (`rawVersion`: `v4.6.0`) and the user data path (`gameDataPath`: `$LINUX_DATA_HOME/Paradox Interactive/Stellaris`) |
+| `launcher-settings.json` | Game version (`rawVersion`: `v4.6.2`) and the user data path (`gameDataPath`: `$LINUX_DATA_HOME/Paradox Interactive/Stellaris`) |
 | `common/`, `events/`, `localisation/`, `gfx/`, `interface/`… | Vanilla game files. Mods override these, and a patch mod may need to override them too |
 | `dlc/` | One folder per DLC |
 
@@ -36,7 +36,7 @@ zip. Read them in place with `zipfile`; never unpack them into Steam's folder.
 | Path | What it's for |
 |---|---|
 | `mod/*.mod` | One descriptor per mod the game knows about. Workshop mods get `ugc_<id>.mod` |
-| `mod/<folder>/` | Local mods, and links to mods built elsewhere, such as Cold Steel's `cold_steel_patch_<playset id>` |
+| `mod/<folder>/` | Local mods, and links to mods built elsewhere, such as Cold Steel's build, `cold_steel_build_<playset id>` |
 | `dlc_load.json` | **What the game actually loads**: `enabled_mods` (in order) and `disabled_dlcs` |
 | `launcher-v2.sqlite` | The Paradox launcher's database: mods and playsets |
 | `launcher-v2.stellaris-patcher-orig.sqlite` | Our one-time original backup ([decision 6](../decisions.md)). Never overwrite. Cold Steel keeps its own, `launcher-v2.cold-steel-orig.sqlite` |

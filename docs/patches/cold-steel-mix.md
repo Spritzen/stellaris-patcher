@@ -1,7 +1,7 @@
 # Cold Steel Mix patch
 
-**A mod named "Cold Steel Mix patch" that fixes 32 problems in the Cold
-Steel Mix playset.** [What each fix does](#what-each-fix-does) lists them.
+**A mod named "Cold Steel Mix patch" that fixes problems in the Cold Steel
+Mix playset.** [What each fix does](#what-each-fix-does) lists them.
 Most were proposed in a [report](../README.md#reports). Problems it leaves to
 the mods' authors are listed on its Workshop page
 ([Left to the authors](#left-to-the-authors)).
@@ -80,6 +80,23 @@ the copies it lists as new.
 4. Add a row to [decisions.md](../decisions.md) for any choice the fix makes.
 5. `make check`, then [build it](#build-it).
 
+## Drop a fix
+
+**Only once the user has agreed to it**, usually when an update has removed
+its cause for good. Its number isn't used again.
+
+1. Take its function, its entry in `FIXES` and its number in `FIX_GROUPS`
+   out of [cold_steel_mix.py](../../src/stellaris_patcher/patchmod/cold_steel_mix.py),
+   with any name only it used.
+2. Take its tests out of [test_patchmod.py](../../tests/test_patchmod.py).
+3. Take its rows out of [What each fix does](#what-each-fix-does), the
+   [Whose work](#uploading-it-to-the-workshop) table and
+   [Check in game](#check-in-game), and its number out of the lists there.
+4. Record the drop in its decision's "Changed" column, and bring the
+   "Decided" column up to date.
+5. `make check`, then [build it](#build-it). The next upload's notes say
+   it's gone.
+
 ## Uploading it to the Workshop
 
 It's uploaded as `workshop:3812655652`. Each build keeps it ready for the
@@ -130,11 +147,7 @@ next upload
 
 ### Left to the authors
 
-**The list is empty.** Its last line, Stellar AI's trade policy keeping
-Mutual Aid from Expanding the Dialectic adopters, was dropped on 10 December,
-when Stellar AI 0.21.3 re-copied the policy from 4.6.2
-([Stellar AI 0.21.3 update report](../reports/cold-steel-mix/2026-12/2026-12-10-stellar-ai-0.21.3-update.md#what-to-do-next)).
-The description lists the playset's known
+**The list is empty.** The description lists the playset's known
 problems that the patch doesn't fix, under "Known issues, waiting for the mod
 authors" ([decision 33](../decisions.md)). They're in `LEFT_TO_AUTHORS` in
 [cold_steel_mix.py](../../src/stellaris_patcher/patchmod/cold_steel_mix.py),
@@ -151,6 +164,11 @@ written by hand, one line per problem.
   Space's Fallen Empire systems place buildings in 4.5's order, so a few
   miss their zone and are built in another
   ([four years on 4.6.0](../reports/cold-steel-mix/2026-11/2026-11-24-four-years-4.6.0.md#the-fallen-empire-building-order)).
+  Also More Events Mod's Leviathan parade, whose six "Study it" tooltips
+  show their key, and Ascension Worlds' and More Events Mod's overlord
+  holdings, which log when a building list opens but are hidden as they
+  should be
+  ([five years on 4.6.2](../reports/cold-steel-mix/2026-12/2026-12-10-five-years-4.6.2.md#what-to-do-next)).
 
 **Ask the other authors first.** The patch ships work that isn't ours:
 
@@ -194,7 +212,7 @@ written by hand, one line per problem.
 | `common/scripted_triggers/zzzz_stellaris_patcher_cold_steel_mix_starbase_components.txt` | Starbase Extended 3.0's `ship_uses_starbase_components`, with 21 lines taken out |
 
 The game's own files are fine to ship in a mod. The others need their
-authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40–42, 44, 49, 50, 54 left out.
+authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40–42, 44, 46–50, 54 left out.
 
 ## What each fix does
 
@@ -250,9 +268,9 @@ authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40�
   copying, the fix checks that both systems have the same `name`.
 - A fix that ships a whole file only does so while that file still comes
   from the expected mod or the game. Otherwise it could undo another mod's
-  newer copy. Fixes 11 and 12 do the same for one event: More Events Mod's
+  newer copy. A fix that copies one event does the same: More Events Mod's
   copy must be the one the game uses.
-- **Fixes 11, 12 and 26 copy whole events**, and the game then has two
+- **Fixes 11, 12, 26, 40, 50 and 54 copy whole events**, and the game then has two
   events with one id. More Events Mod's copy is still loaded, but never
   used. Fixes 18, 19, 27, 28, 29, 34, 37, 41, 42, 44, 48, 49 and 52 do the same
   for traits, a rule, megastructures, starbase modules, starbase sizes,
@@ -381,7 +399,9 @@ These weren't seen in game yet:
   Surveyor probe meets pirates (fix 50), and a duplicate event notice for
   `mem_surveyor.3` names More Events Mod's file. The
   [ten years on 4.6.1](../reports/cold-steel-mix/2026-12/2026-12-05-ten-years-4.6.1.md#the-pirates-first-contact)
-  run had 2. Not yet seen.
+  run had 2. The notice was **seen** in the
+  [five years on 4.6.2](../reports/cold-steel-mix/2026-12/2026-12-10-five-years-4.6.2.md#the-patchs-fixes)
+  run.
 - A cybernetic species can take Volcanic Climate Mods, and not beside Wet,
   Dry or Cold Climate Mods. It gets 50% habitability on volcanic, ash and
   magma worlds, and Adapted Habitability on volcanic worlds only (fix 42).
@@ -425,11 +445,15 @@ These weren't seen in game yet:
   screen.
 - A Dyson Swarm's tooltip lists no system that has a Dyson Sphere (fix 49).
   The log's duplicate notice for `dyson_swarm_1` names the patch's file, so
-  its copy wins. Not yet seen.
+  its copy wins. The log half was **seen** in the
+  [ten years on 4.6.1](../reports/cold-steel-mix/2026-12/2026-12-05-ten-years-4.6.1.md#the-patchs-fixes)
+  run.
 - The Caravaneers' third fleet, the Racket, has its cybernetic Ketling
   species, and the log has no unknown `create_ratling_species_effect`
   (fix 51). Not yet seen.
 - A hive mind's or machine empire's city district gives 300 housing with
   both housing techs, not 200 (fix 52). The log's duplicate notices for
   `district_hive` and `district_nexus` name the patch's file, so its copies
-  win. Not yet seen.
+  win. The log half was **seen** in the
+  [five years on 4.6.2](../reports/cold-steel-mix/2026-12/2026-12-10-five-years-4.6.2.md#the-patchs-fixes)
+  run.

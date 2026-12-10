@@ -186,6 +186,7 @@ running it.
 |---|---|
 | `layers.read(key, path)` | A file's bytes, from one layer |
 | `layers.has(key, path)` | Whether that layer has the file |
+| `layers.paths(key, folder)` | Every file of one layer under a folder |
 | `layers.winner(path)` | The layer whose copy of the file the game uses |
 | `layers.files(folder, suffix)` | Every file the game reads under a folder, and the layer each comes from |
 | `layers.ordered(folder)` | The same, sorted by file name as the game sorts them |
