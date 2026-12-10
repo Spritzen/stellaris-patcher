@@ -16,6 +16,30 @@ them.
   again with Steam's Edit.
 - The history starts at the 4.5.2 update. Earlier uploads weren't copied.
 
+## 10 December 2026, 07:00
+
+Built from `080be00`: fixes 51, 52 and 53 for Stellaris 4.6.2, and the
+Stellar AI trade policy line in Known issues. The patch has 75 files.
+
+```text
+2026.12.10
+
+Updated for Stellaris 4.6.2, and checked with Stellar AI 0.21.2. Three new fixes bring back 4.6.2 changes that older copies in Real Space, More Arcologies and Stellar AI undo.
+
+Real Space 4.0
+The Caravaneers' third fleet, the Racket, gets its species again. Real Space calls the game's species effect by its name before 4.6.2.
+
+Planetary Diversity - More Arcologies
+Hive and machine city districts get 300 housing from the housing techs, not 200, as in 4.6.2.
+
+Stellar AI
+Volcanic worlds can take the exotic gas zone in their mining district, as in 4.6.2.
+
+Known issues
+Stellar AI's trade policy predates 4.6.2, so an empire that adopts Expanding the Dialectic can pick Mutual Aid only as a Worker Cooperative. Gestalt adopters keep the game's logistics option.
+This is left to its author.
+```
+
 ## 5 December 2026, 17:54
 
 Built from the work merged as `0fb40cb`: fixes 49 and 50, and fixes 28

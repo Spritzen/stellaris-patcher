@@ -117,7 +117,7 @@ next upload
   they cover. **Update both when the game updates or the number of fixes
   changes**, then paste the whole file into the collection's description with
   Edit. A collection has no change notes. The number of fixes is the length
-  of `FIXES`: 35 for the 24 November, 22:20 upload.
+  of `FIXES`: 40 for the 10 December, 07:00 upload.
 - Write the upload's patch notes as in [patch-notes.md](../patch-notes.md),
   and record the upload in
   [cold-steel-mix-patch-notes.md](cold-steel-mix-patch-notes.md) once it's done.
