@@ -12,7 +12,7 @@ newer copy.
 
 import math
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from stellaris_patcher.paradox.game import Game
@@ -3179,18 +3179,26 @@ MEGACORP_FOLDERS = ("common", "events", "prescripted_countries")
 MEGACORP_MODS = {REAL_SPACE: "Real Space", DIVERSE_ROOMS: "Diverse Rooms"}
 
 
-def fix_megacorp_triggers(layers: Layers) -> Made:
-    """Each old name a mod still uses, as a scripted trigger that calls the
-    game's new one. The game's names only, so no mod's work is shipped."""
-    defined = layers.defined(TRIGGERS)
-    names = rb"\b(" + b"|".join(re.escape(n.encode()) for n in RENAMED_TRIGGERS) + rb")\b"
-    used: dict[str, set[str]] = {}  # old name -> the mods that use it
-    for folder in MEGACORP_FOLDERS:
+def _old_names_used(
+    layers: Layers, old_names: Iterable[str], folders: Iterable[str]
+) -> dict[str, set[str]]:
+    """Each of `old_names` a mod's files in `folders` use, outside comments, to those mods."""
+    names = rb"\b(" + b"|".join(re.escape(n.encode()) for n in old_names) + rb")\b"
+    used: dict[str, set[str]] = {}
+    for folder in folders:
         for layer, path in layers.ordered(folder):
             if layer == GAME:
                 continue
             for found in re.findall(names, _COMMENT.sub(b"", layers.read(layer, path))):
                 used.setdefault(found.decode(), set()).add(layer)
+    return used
+
+
+def fix_megacorp_triggers(layers: Layers) -> Made:
+    """Each old name a mod still uses, as a scripted trigger that calls the
+    game's new one. The game's names only, so no mod's work is shipped."""
+    defined = layers.defined(TRIGGERS)
+    used = _old_names_used(layers, RENAMED_TRIGGERS, MEGACORP_FOLDERS)
     blocks: list[str] = []
     notes: list[str] = []
     for old, new in RENAMED_TRIGGERS.items():
@@ -3522,19 +3530,184 @@ def fix_surveyor_contact(layers: Layers) -> Made:
     return {_first_file(layers, "events", "surveyor"): text}, [note]
 
 
+# 51. The game's Racket species effect, by the name 4.6.2 renamed
+
+
+EFFECTS = "common/scripted_effects"
+# 4.6.2 split create_ratling_species_effect into a Ketling effect and
+# create_racket_species_effect, and the game's own Caravaneer system calls the new
+# name where it called the old. Real Space's whole copy of that file still calls the
+# old one, which nothing defines now, so the Racket fleet gets no species.
+RENAMED_EFFECTS = {"create_ratling_species_effect": "create_racket_species_effect"}
+RENAMED_EFFECT_FOLDERS = ("common", "events")
+RACKET_MODS = {REAL_SPACE: "Real Space"}
+
+
+def fix_racket_species(layers: Layers) -> Made:
+    """Each old effect name a mod still uses, as a scripted effect that calls
+    the game's new one, as fix 45 does for triggers. The game's names only."""
+    defined = layers.defined(EFFECTS)
+    used = _old_names_used(layers, RENAMED_EFFECTS, RENAMED_EFFECT_FOLDERS)
+    blocks: list[str] = []
+    notes: list[str] = []
+    for old, new in RENAMED_EFFECTS.items():
+        if old not in used or old in defined:
+            continue
+        if new not in defined:
+            raise FixError(f"{new} isn't defined any more.")
+        blocks.append(f"{old} = {{\n\t{new} = yes\n}}\n")
+        mods = sorted(RACKET_MODS.get(layer, layer) for layer in used[old])
+        notes.append(f"{old} calls {new}, for {', '.join(mods)}")
+    if not blocks:
+        raise FixError("No mod uses an effect's name from before 4.6.2 now, or it's defined.")
+    text = "# Effect names 4.6.2 renamed, which some mods still use.\n" + "\n".join(blocks)
+    return {f"{EFFECTS}/{TAIL}_racket.txt": text.encode()}, notes
+
+
+# 52. More Arcologies' hive and machine city districts lack 4.6.2's gestalt housing
+
+
+DISTRICTS = "common/districts"
+URBAN_DISTRICTS = "common/districts/00_urban_districts.txt"
+# 4.6.2: "The housing techline now grants the appropriate (300 instead of 200) amount
+# of housing for gestalt empires." It raised tech_housing_2's bonus on the hive and
+# machine city districts. More Arcologies ships the game's whole file from 4.6.1,
+# with its own names added to district_city only, so its other copies keep the old
+# housing. A district it changes beyond the housing is left to it.
+_HOUSING_TECH = re.compile(rb"\bhas_technology\s*=\s*\"?(tech_housing_\w+)")
+
+
+def _housing_blocks(data: bytes, entry: Entry) -> dict[bytes, Entry]:
+    """Each triggered_planet_modifier in `entry` whose potential checks one
+    housing tech, by that tech."""
+    found: dict[bytes, Entry] = {}
+    for child in children(data, entry):
+        if child.key != b"triggered_planet_modifier" or not child.block:
+            continue
+        potential = next(
+            (c for c in children(data, child) if c.key == b"potential" and c.block), None
+        )
+        if potential is None:
+            continue
+        techs = _HOUSING_TECH.findall(_COMMENT.sub(b"", data[potential.start : potential.end]))
+        if len(techs) == 1:
+            found[techs[0]] = child
+    return found
+
+
+def _plain(text: bytes) -> bytes:
+    """`text` without comments, its words joined by single spaces."""
+    return b" ".join(_COMMENT.sub(b"", text).split())
+
+
+def fix_gestalt_housing(layers: Layers) -> Made:
+    """The game's copy of each urban district whose More Arcologies copy differs
+    from it only in a housing tech bonus, in a file that sorts last: districts go
+    to the last definition."""
+    if URBAN_DISTRICTS not in layers.paths(GAME, DISTRICTS):
+        raise FixError(f"The game has no {URBAN_DISTRICTS} any more.")
+    game_data = layers.read(GAME, URBAN_DISTRICTS)
+    copies: list[bytes] = []
+    notes: list[str] = []
+    left: list[str] = []
+    for game_entry in scan(game_data):
+        game_blocks = _housing_blocks(game_data, game_entry) if game_entry.block else {}
+        found = _last_definition(layers, DISTRICTS, game_entry.key.decode())
+        if not game_blocks or found is None or found[0] != MORE_ARCOLOGIES:
+            continue
+        _, data, entry = found
+        name = game_entry.key.decode()
+        blocks = _housing_blocks(data, entry)
+        lagging = sorted(
+            tech
+            for tech, block in blocks.items()
+            if tech in game_blocks
+            and _plain(data[block.start : block.end])
+            != _plain(game_data[game_blocks[tech].start : game_blocks[tech].end])
+        )
+        if not lagging:
+            continue
+        edits = [
+            (
+                blocks[t].start,
+                blocks[t].end,
+                game_data[game_blocks[t].start : game_blocks[t].end],
+            )
+            for t in lagging
+        ]
+        game_text = game_data[game_entry.start : game_entry.end]
+        if _plain(_mended(data, entry, edits)) != _plain(game_text):
+            left.append(name)  # More Arcologies changes more than the housing
+            continue
+        copies.append(_copy(layers, game_data, game_entry, game_text))
+        techs = ", ".join(t.decode() for t in lagging)
+        notes.append(f"{name}, from the game: More Arcologies' lacks its {techs} housing")
+    if not copies:
+        raise FixError(
+            "More Arcologies' urban districts have the game's housing, or change more than it, now."
+        )
+    notes += [f"{name} left to More Arcologies: it changes more than the housing" for name in left]
+    text = b"# The game's urban districts, with 4.6.2's gestalt housing\n" + b"\n".join(copies)
+    return {_last_file(layers, DISTRICTS, "gestalt_housing"): text}, notes
+
+
+# 53. Stellar AI's zones file lacks 4.6.2's volcanic gas zone
+
+
+ZONES = "common/zones"
+NEW_ZONES = ("zone_exotic_gases_volcanic",)
+# 4.6.2: "Volcanic worlds now have access to gas extraction buildings and zone
+# specialization in their mining district." Stellar AI's whole copy of the game's
+# 00_zones.txt, from 4.6.1, lacks the zone, and the game's new
+# miner_is_volcanic_gas_extractor_trigger names it.
+_DEPOSIT = re.compile(rb"\bhas_deposit\s*=\s*(\w+)")
+
+
+def fix_volcanic_gas_zone(layers: Layers) -> Made:
+    """The game's zones of NEW_ZONES the playset lacks, unchanged, in a file of
+    their own. No other file defines them, so nothing clashes."""
+    defined = layers.defined(ZONES)
+    missing = [name for name in NEW_ZONES if name not in defined]
+    if not missing:
+        raise FixError("Every 4.6.2 zone is in use now.")
+    districts = layers.defined(DISTRICTS)
+    deposits = layers.defined("common/deposits")
+    bodies: list[bytes] = []
+    for name in missing:
+        data, entry = _game_entry(layers, ZONES, name)
+        body = data[entry.start : entry.end]
+        swap = (value_of(data, entry, b"swap_type") or b"").decode()
+        unknown = sorted({d.decode() for d in _DEPOSIT.findall(body)} - set(deposits))
+        if swap and swap not in districts:
+            unknown.append(swap)
+        if unknown:
+            raise FixError(f"{name} names what nothing defines: {', '.join(unknown)}.")
+        bodies.append(_copy(layers, data, entry, body))
+    text = b"# The game's 4.6.2 zones, which Stellar AI's zones file lacks\n" + b"\n".join(bodies)
+    return {f"{ZONES}/{TAIL}_volcanic_gas.txt": text}, [
+        f"{name}, from the game" for name in missing
+    ]
+
+
 # The playset's problems the patch leaves to the mods' authors, for the Workshop
 # page. Each is a mod's own bug, too big to copy or soon to be fixed upstream.
 # Drop a line once its mod has fixed it.
-LEFT_TO_AUTHORS: tuple[str, ...] = ()
+LEFT_TO_AUTHORS: tuple[str, ...] = (
+    (
+        "Stellar AI: its trade policy predates 4.6.2, so an empire that adopts Expanding the "
+        "Dialectic can pick Mutual Aid only as a Worker Cooperative. Gestalt adopters keep "
+        "the game's logistics option"
+    ),
+)
 
 
 # The headings the Workshop page lists the fixes under, in order, by fix number.
 # A fix in none of them is listed last, under "Other".
 FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
     ("Species and traits", (18, 19, 27, 42)),
-    ("Planets and buildings", (37, 41)),
+    ("Planets and buildings", (37, 41, 52, 53)),
     ("Events and stories", (6, 11, 12, 26, 38, 40, 50)),
-    ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49)),
+    ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49, 51)),
     ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44)),
     ("Graphics and camera", (1, 4, 46)),
     ("Text and translations", (7, 10, 25, 36)),
@@ -3842,5 +4015,25 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         "pirates, who have no option to pick in it",
         fix_surveyor_contact,
         (MORE_EVENTS,),
+    ),
+    (
+        51,
+        "The Caravaneers' third fleet, the Racket, gets its species with Real Space, which "
+        "calls the game's species effect by its name before 4.6.2",
+        fix_racket_species,
+        (REAL_SPACE,),
+    ),
+    (
+        52,
+        "Hive and machine city districts get 4.6.2's housing from the housing techs with More "
+        "Arcologies: 300 for gestalt empires, not 200",
+        fix_gestalt_housing,
+        (MORE_ARCOLOGIES,),
+    ),
+    (
+        53,
+        "Volcanic worlds get 4.6.2's exotic gas zone in their mining district with Stellar AI",
+        fix_volcanic_gas_zone,
+        (STELLAR_AI,),
     ),
 )

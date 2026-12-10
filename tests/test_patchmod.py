@@ -2777,6 +2777,157 @@ def test_fix_50_is_left_out_once_the_event_fires_no_story(game: Game) -> None:
         cold_steel_mix.fix_surveyor_contact(_surveyor(game, SURVEYOR.replace("story.7", "story.8")))
 
 
+# Fix 51: the game's Racket species effect by its name before 4.6.2
+
+RACKET_EFFECTS = "create_racket_species_effect = { create_species = { name = Racket } }\n"
+RACKET_CALL = (
+    "caravaneer_init = {\n\tinit_effect = {\n\t\tcreate_ratling_species_effect = yes\n\t}\n}\n"
+)
+
+
+def _racket(game: Game, effects: str = RACKET_EFFECTS, call: str = RACKET_CALL) -> Layers:
+    return _layers(
+        game,
+        {
+            GAME: {"common/scripted_effects/caravaneer_scripted_effects.txt": effects},
+            cold_steel_mix.REAL_SPACE: {
+                "common/solar_system_initializers/megacorp_intializers.txt": call,
+            },
+        },
+    )
+
+
+def test_fix_51_calls_the_new_effect_by_the_old_name(game: Game) -> None:
+    files, notes = cold_steel_mix.fix_racket_species(_racket(game))
+    assert files == {
+        "common/scripted_effects/stellaris_patcher_cold_steel_mix_racket.txt": (
+            b"# Effect names 4.6.2 renamed, which some mods still use.\n"
+            b"create_ratling_species_effect = {\n\tcreate_racket_species_effect = yes\n}\n"
+        )
+    }
+    assert notes == [
+        "create_ratling_species_effect calls create_racket_species_effect, for Real Space"
+    ]
+    assert check_files(files) == []
+
+
+def test_fix_51_is_left_out_once_no_mod_uses_the_old_name(game: Game) -> None:
+    caught_up = RACKET_CALL.replace("ratling", "racket")
+    with pytest.raises(FixError, match="No mod uses"):
+        cold_steel_mix.fix_racket_species(_racket(game, call=caught_up))
+    defined = RACKET_EFFECTS + "create_ratling_species_effect = { }\n"
+    with pytest.raises(FixError, match="No mod uses"):
+        cold_steel_mix.fix_racket_species(_racket(game, effects=defined))
+
+
+# Fix 52: More Arcologies' hive and machine city districts and 4.6.2's gestalt housing
+
+URBAN = "common/districts/00_urban_districts.txt"
+
+
+def _district(name: str, housing_2: int, extra: str = "") -> str:
+    return (
+        f"{name} = {{\n"
+        f"\tbase_buildtime = @city_time{extra}\n"
+        "\ttriggered_planet_modifier = {\n"
+        "\t\tpotential = { exists = owner owner = { has_technology = tech_housing_1 } }\n"
+        "\t\tmodifier = { planet_housing_add = 100 }\n"
+        "\t}\n"
+        "\ttriggered_planet_modifier = {\n"
+        "\t\tpotential = { exists = owner owner = { has_technology = tech_housing_2 } }\n"
+        f"\t\tmodifier = {{ planet_housing_add = {housing_2} }}\n"
+        "\t}\n"
+        "}\n"
+    )
+
+
+GAME_URBAN = (
+    "@city_time = 480\n" + _district("district_city", 100) + _district("district_hive", 200)
+)
+
+
+def _urban(game: Game, arcologies: str) -> Layers:
+    return _layers(
+        game, {GAME: {URBAN: GAME_URBAN}, cold_steel_mix.MORE_ARCOLOGIES: {URBAN: arcologies}}
+    )
+
+
+def test_fix_52_ships_the_games_district_where_only_its_housing_lags(game: Game) -> None:
+    arcologies = (
+        "@city_time = 480\n"
+        + _district("district_city", 100, "\n\tconvert_to = { district_pd_arcology }")
+        + _district("district_hive", 100)
+    )
+    files, notes = cold_steel_mix.fix_gestalt_housing(_urban(game, arcologies))
+    [(path, data)] = files.items()
+    assert path == "common/districts/zz_stellaris_patcher_cold_steel_mix_gestalt_housing.txt"
+    assert b"@city_time = 480\n\ndistrict_hive = {" in data
+    assert b"planet_housing_add = 200" in data
+    assert b"district_city" not in data
+    assert notes == [
+        "district_hive, from the game: More Arcologies' lacks its tech_housing_2 housing"
+    ]
+    assert check_files(files) == []
+
+
+def test_fix_52_is_left_out_once_the_housing_matches_or_the_mod_changes_more(
+    game: Game,
+) -> None:
+    with pytest.raises(FixError, match="have the game's housing, or change more than it"):
+        cold_steel_mix.fix_gestalt_housing(_urban(game, GAME_URBAN))
+    own = "@city_time = 480\n" + _district("district_hive", 100, "\n\tconvert_to = { mine }")
+    with pytest.raises(FixError, match="have the game's housing, or change more than it"):
+        cold_steel_mix.fix_gestalt_housing(_urban(game, own))
+
+
+# Fix 53: Stellar AI's zones file and 4.6.2's volcanic gas zone
+
+ZONE_FILE = "common/zones/00_zones.txt"
+GAME_ZONES = (
+    "zone_urban = { ai_weight_coefficient = 0.15 }\n"
+    "zone_exotic_gases_volcanic = {\n"
+    "\tpotential = { has_deposit = d_volcanic_fumarole }\n"
+    "\tswap_type = district_melting_exotic_gases\n"
+    "}\n"
+)
+ZONE_NEEDS = {
+    "common/deposits/15_infernals_deposits.txt": "d_volcanic_fumarole = { }\n",
+    "common/districts/06_swap_districts.txt": "district_melting_exotic_gases = { }\n",
+}
+
+
+def _zones(game: Game, stellar_ai: str, needs: dict[str, str] = ZONE_NEEDS) -> Layers:
+    return _layers(
+        game,
+        {
+            GAME: {ZONE_FILE: GAME_ZONES, **needs},
+            cold_steel_mix.STELLAR_AI: {ZONE_FILE: stellar_ai},
+        },
+    )
+
+
+def test_fix_53_ships_the_games_zone_unchanged(game: Game) -> None:
+    layers = _zones(game, "zone_urban = { ai_weight_coefficient = 0.3 }\n")
+    files, notes = cold_steel_mix.fix_volcanic_gas_zone(layers)
+    [(path, data)] = files.items()
+    assert path == "common/zones/stellaris_patcher_cold_steel_mix_volcanic_gas.txt"
+    assert b"zone_exotic_gases_volcanic = {\n\tpotential = { has_deposit" in data
+    assert b"zone_urban" not in data
+    assert notes == ["zone_exotic_gases_volcanic, from the game"]
+    assert check_files(files) == []
+
+
+def test_fix_53_is_left_out_once_stellar_ai_has_the_zone(game: Game) -> None:
+    with pytest.raises(FixError, match=r"Every 4\.6\.2 zone is in use now"):
+        cold_steel_mix.fix_volcanic_gas_zone(_zones(game, GAME_ZONES))
+
+
+def test_fix_53_is_left_out_if_the_zone_names_something_missing(game: Game) -> None:
+    layers = _zones(game, "zone_urban = { }\n", needs={})
+    with pytest.raises(FixError, match="d_volcanic_fumarole, district_melting_exotic_gases"):
+        cold_steel_mix.fix_volcanic_gas_zone(layers)
+
+
 # Systems defined twice
 
 
