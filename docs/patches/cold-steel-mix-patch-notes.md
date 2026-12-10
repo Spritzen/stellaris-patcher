@@ -16,6 +16,27 @@ them.
   again with Steam's Edit.
 - The history starts at the 4.5.2 update. Earlier uploads weren't copied.
 
+## 10 December 2026, 22:05
+
+Built from `43a2abe`: fix 54, fix 53 and the Stellar AI trade policy line
+dropped after Stellar AI 0.21.3, and fix 52's variable defined once. The
+patch has 75 files.
+
+```text
+2026.12.10
+
+Checked with Stellar AI 0.21.3, which now carries two 4.6.2 changes itself. One new fix: More Events Mod's War Zone astral rift.
+
+More Events Mod
+The War Zone astral rift gives its astral thread rewards at four of its steps. They went to the rift, not to the empire exploring it, so those steps gave nothing.
+
+Stellar AI
+Stellar AI 0.21.3 gives volcanic worlds the exotic gas zone in their mining district itself, so the patch no longer adds it.
+
+Known issues
+None. Stellar AI 0.21.3 lets an empire that adopts Expanding the Dialectic pick Mutual Aid, as in 4.6.2.
+```
+
 ## 10 December 2026, 07:00
 
 Built from `080be00`: fixes 51, 52 and 53 for Stellaris 4.6.2, and the
