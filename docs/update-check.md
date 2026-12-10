@@ -132,5 +132,5 @@ PYTHONPATH=src python3 -m stellaris_patcher check-update --accept  # 8. once rev
 |---|---|
 | The code | [update/](../src/stellaris_patcher/update/): `check.py` the findings, `older.py` older mod copies and the notes' removed names, `snapshot.py` the baselines, `notes.py` Steam's news and the notes archive. Steam's update times: [workshop.py](../src/stellaris_patcher/paradox/workshop.py) |
 | Patch notes | `~/.local/share/stellaris-patcher/notes/`, every announcement `--notes` ever fetched ([decision 29](decisions.md)) |
-| Baselines | `~/.local/share/stellaris-patcher/snapshots/`, about 25 MB. The current one and the three before it are kept ([decision 26](decisions.md)) |
+| Baselines | `~/.local/share/stellaris-patcher/snapshots/`, about 45 MB. The current one and the three before it are kept ([decision 26](decisions.md)) |
 | Checks | `~/.cache/stellaris-patcher/checks/<date_time>/`. Safe to delete |

@@ -3,7 +3,7 @@
 Builds **patch mods for Stellaris playsets**: a small mod that loads last and
 fixes the clashes and breakages between the mods in a playset. It comes with
 one patch, the [Cold Steel Mix patch](docs/patches/cold-steel-mix.md), for a
-26-mod playset on Stellaris 4.6.0.
+25-mod playset.
 
 **You run it through [Claude Code](https://claude.com/claude-code).** You
 tell Claude what happened: you played, or the game updated. Claude reads the
