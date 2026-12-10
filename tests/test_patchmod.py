@@ -2880,54 +2880,6 @@ def test_fix_52_is_left_out_once_the_housing_matches_or_the_mod_changes_more(
         cold_steel_mix.fix_gestalt_housing(_urban(game, own))
 
 
-# Fix 53: Stellar AI's zones file and 4.6.2's volcanic gas zone
-
-ZONE_FILE = "common/zones/00_zones.txt"
-GAME_ZONES = (
-    "zone_urban = { ai_weight_coefficient = 0.15 }\n"
-    "zone_exotic_gases_volcanic = {\n"
-    "\tpotential = { has_deposit = d_volcanic_fumarole }\n"
-    "\tswap_type = district_melting_exotic_gases\n"
-    "}\n"
-)
-ZONE_NEEDS = {
-    "common/deposits/15_infernals_deposits.txt": "d_volcanic_fumarole = { }\n",
-    "common/districts/06_swap_districts.txt": "district_melting_exotic_gases = { }\n",
-}
-
-
-def _zones(game: Game, stellar_ai: str, needs: dict[str, str] = ZONE_NEEDS) -> Layers:
-    return _layers(
-        game,
-        {
-            GAME: {ZONE_FILE: GAME_ZONES, **needs},
-            cold_steel_mix.STELLAR_AI: {ZONE_FILE: stellar_ai},
-        },
-    )
-
-
-def test_fix_53_ships_the_games_zone_unchanged(game: Game) -> None:
-    layers = _zones(game, "zone_urban = { ai_weight_coefficient = 0.3 }\n")
-    files, notes = cold_steel_mix.fix_volcanic_gas_zone(layers)
-    [(path, data)] = files.items()
-    assert path == "common/zones/stellaris_patcher_cold_steel_mix_volcanic_gas.txt"
-    assert b"zone_exotic_gases_volcanic = {\n\tpotential = { has_deposit" in data
-    assert b"zone_urban" not in data
-    assert notes == ["zone_exotic_gases_volcanic, from the game"]
-    assert check_files(files) == []
-
-
-def test_fix_53_is_left_out_once_stellar_ai_has_the_zone(game: Game) -> None:
-    with pytest.raises(FixError, match=r"Every 4\.6\.2 zone is in use now"):
-        cold_steel_mix.fix_volcanic_gas_zone(_zones(game, GAME_ZONES))
-
-
-def test_fix_53_is_left_out_if_the_zone_names_something_missing(game: Game) -> None:
-    layers = _zones(game, "zone_urban = { }\n", needs={})
-    with pytest.raises(FixError, match="d_volcanic_fumarole, district_melting_exotic_gases"):
-        cold_steel_mix.fix_volcanic_gas_zone(layers)
-
-
 # Systems defined twice
 
 

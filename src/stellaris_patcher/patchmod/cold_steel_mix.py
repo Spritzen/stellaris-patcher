@@ -3651,61 +3651,17 @@ def fix_gestalt_housing(layers: Layers) -> Made:
     return {_last_file(layers, DISTRICTS, "gestalt_housing"): text}, notes
 
 
-# 53. Stellar AI's zones file lacks 4.6.2's volcanic gas zone
-
-
-ZONES = "common/zones"
-NEW_ZONES = ("zone_exotic_gases_volcanic",)
-# 4.6.2: "Volcanic worlds now have access to gas extraction buildings and zone
-# specialization in their mining district." Stellar AI's whole copy of the game's
-# 00_zones.txt, from 4.6.1, lacks the zone, and the game's new
-# miner_is_volcanic_gas_extractor_trigger names it.
-_DEPOSIT = re.compile(rb"\bhas_deposit\s*=\s*(\w+)")
-
-
-def fix_volcanic_gas_zone(layers: Layers) -> Made:
-    """The game's zones of NEW_ZONES the playset lacks, unchanged, in a file of
-    their own. No other file defines them, so nothing clashes."""
-    defined = layers.defined(ZONES)
-    missing = [name for name in NEW_ZONES if name not in defined]
-    if not missing:
-        raise FixError("Every 4.6.2 zone is in use now.")
-    districts = layers.defined(DISTRICTS)
-    deposits = layers.defined("common/deposits")
-    bodies: list[bytes] = []
-    for name in missing:
-        data, entry = _game_entry(layers, ZONES, name)
-        body = data[entry.start : entry.end]
-        swap = (value_of(data, entry, b"swap_type") or b"").decode()
-        unknown = sorted({d.decode() for d in _DEPOSIT.findall(body)} - set(deposits))
-        if swap and swap not in districts:
-            unknown.append(swap)
-        if unknown:
-            raise FixError(f"{name} names what nothing defines: {', '.join(unknown)}.")
-        bodies.append(_copy(layers, data, entry, body))
-    text = b"# The game's 4.6.2 zones, which Stellar AI's zones file lacks\n" + b"\n".join(bodies)
-    return {f"{ZONES}/{TAIL}_volcanic_gas.txt": text}, [
-        f"{name}, from the game" for name in missing
-    ]
-
-
 # The playset's problems the patch leaves to the mods' authors, for the Workshop
 # page. Each is a mod's own bug, too big to copy or soon to be fixed upstream.
 # Drop a line once its mod has fixed it.
-LEFT_TO_AUTHORS: tuple[str, ...] = (
-    (
-        "Stellar AI: its trade policy predates 4.6.2, so an empire that adopts Expanding the "
-        "Dialectic can pick Mutual Aid only as a Worker Cooperative. Gestalt adopters keep "
-        "the game's logistics option"
-    ),
-)
+LEFT_TO_AUTHORS: tuple[str, ...] = ()
 
 
 # The headings the Workshop page lists the fixes under, in order, by fix number.
 # A fix in none of them is listed last, under "Other".
 FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
     ("Species and traits", (18, 19, 27, 42)),
-    ("Planets and buildings", (37, 41, 52, 53)),
+    ("Planets and buildings", (37, 41, 52)),
     ("Events and stories", (6, 11, 12, 26, 38, 40, 50)),
     ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49, 51)),
     ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44)),
@@ -4029,11 +3985,5 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         "Arcologies: 300 for gestalt empires, not 200",
         fix_gestalt_housing,
         (MORE_ARCOLOGIES,),
-    ),
-    (
-        53,
-        "Volcanic worlds get 4.6.2's exotic gas zone in their mining district with Stellar AI",
-        fix_volcanic_gas_zone,
-        (STELLAR_AI,),
     ),
 )

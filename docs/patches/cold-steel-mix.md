@@ -130,11 +130,10 @@ next upload
 
 ### Left to the authors
 
-**One line today:** Stellar AI's trade policy predates 4.6.2, so an empire
-that adopts Expanding the Dialectic can pick Mutual Aid only as a Worker
-Cooperative. A fix would ship Stellar AI's whole trade policy, and it
-updates often
-([4.6.2 update report](../reports/cold-steel-mix/2026-12/2026-12-10-4.6.2-update.md#what-to-do-next)).
+**The list is empty.** Its last line, Stellar AI's trade policy keeping
+Mutual Aid from Expanding the Dialectic adopters, was dropped on 10 December,
+when Stellar AI 0.21.3 re-copied the policy from 4.6.2
+([Stellar AI 0.21.3 update report](../reports/cold-steel-mix/2026-12/2026-12-10-stellar-ai-0.21.3-update.md#what-to-do-next)).
 The description lists the playset's known
 problems that the patch doesn't fix, under "Known issues, waiting for the mod
 authors" ([decision 33](../decisions.md)). They're in `LEFT_TO_AUTHORS` in
@@ -239,7 +238,6 @@ authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40�
 | 50 | More Events Mod's `mem_surveyor.3` runs on `on_first_contact` with its Surveyor probe, for any country, and fires the game's first-contact story `story.7`. The game fires that story only for a normal empire. Each of its options needs an ethic or one of two civics, so a pirate who meets the probe has none: `story.7 has no valid options` (2 entries) | A copy of the event in a `!!_` file, with its call to `story.7` wrapped in `if = { limit = { is_country_type = default } }`, as the game's own `action.635` checks. The rest of the event stays, so other country types still flag the probe as seen and can be contacted later, as More Events Mod chose. Left out once the event fires no `story.7`, or checks the country type in its trigger or the call's option ([decision 76](../decisions.md)) |
 | 51 | 4.6.2 split the game's `create_ratling_species_effect` into a Ketling effect and `create_racket_species_effect`, and its own Caravaneer system calls the new name. Real Space 4.0 ships a whole copy of that file from before 4.6.2 and still calls the old name, which nothing defines now, so the Caravaneers' third fleet, the Racket, gets no species | A scripted effect file that defines each old name a mod still uses as a call to the game's new one, as fix 45 does for triggers. Only the game's names, so no mod's work is shipped. Left out once no mod uses an old name, or a mod defines it ([decision 77](../decisions.md)) |
 | 52 | 4.6.2 raised `tech_housing_2`'s housing on the hive and machine city districts from 100 to 200, so gestalt empires get 300 from the techline, not 200. More Arcologies ships a whole copy of the game's `00_urban_districts.txt` from 4.6.1, with its own names added to `district_city` only. Its `district_hive` and `district_nexus` keep the old 100 | The game's copy of each urban district whose More Arcologies copy differs from it only in a housing tech bonus, unchanged, in a `zz_` file: districts go to the last definition. Today `district_hive` and `district_nexus`. Only the game's text is shipped. A district More Arcologies changes beyond its housing is left to it. Left out once More Arcologies' copies have the game's housing ([decision 77](../decisions.md)) |
-| 53 | Stellar AI ships a whole copy of the game's `00_zones.txt` from 4.6.1, with one AI weight changed. It lacks 4.6.2's `zone_exotic_gases_volcanic`, the volcanic worlds' exotic gas zone, which the game's new `miner_is_volcanic_gas_extractor_trigger` names | The game's zone, unchanged, in a file of its own. No other file defines it, so nothing clashes. Planetary Diversity's miner jobs lack the zone's gas extractor name, so they still say "Miner" there. Left out once the playset defines the zone, or if a deposit or swap district it names is missing ([decision 77](../decisions.md)) |
 
 ### Notes
 
@@ -429,6 +427,3 @@ These weren't seen in game yet:
   both housing techs, not 200 (fix 52). The log's duplicate notices for
   `district_hive` and `district_nexus` name the patch's file, so its copies
   win. Not yet seen.
-- An Infernals volcanic world with a Volcanic Fumarole deposit can take the
-  exotic gas zone in its mining district, and the log has no unknown
-  `zone_exotic_gases_volcanic` (fix 53). Not yet seen.
