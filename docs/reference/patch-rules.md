@@ -16,7 +16,7 @@ wins depends on the game folder.** These rules were tested in game on
 - **A second copy of a system breaks the rest of its file.** In
   `solar_system_initializers` the first copy wins, but the game then rejects
   every system after the second copy, in the file that has it, with
-  `Unexpected token`. Fix 47's first version lost five of Real Space's
+  `Unexpected token`. Fix 47's first version, since dropped, lost five of Real Space's
   systems this way, checked in game on 2026-11-24. So a fix ships the mod's
   whole file at its path, never a copy of one of its systems, and `plan()`
   leaves out a fix that would define a system twice
