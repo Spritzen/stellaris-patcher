@@ -64,7 +64,7 @@ Start Claude Code in this folder (`claude`), and ask:
 
 > Check my setup: run make check and find my Stellaris install.
 
-Claude should report the game's version, such as `v4.6.0`.
+Claude should report the game's version, such as `v4.6.2`.
 
 ## Work with Claude Code
 

@@ -9,7 +9,8 @@ Read [CLAUDE.md](../../../CLAUDE.md) first, then follow
 Rules from it that are easy to miss:
 
 - Cover every doc, every skill, and the comments and docstrings in `src/`,
-  `tests/`, `tools/`, the Makefile, `.devcontainer/` and the workflow.
+  `tests/`, `tools/`, the Makefile, `.devcontainer/`, the workflows and
+  `.github/ci/`.
 - Check each name, flag and command against the code. Don't trust the doc.
 - Cut history, keep gotchas. A trap someone could fall into again stays,
   written as a present-tense rule with its reason.

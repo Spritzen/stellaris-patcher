@@ -27,8 +27,8 @@ def config_dir() -> Path:
 
 
 def data_dir() -> Path:
-    """Backups of the files we write, and our patch work.
-    `~/.local/share/stellaris-patcher/`."""
+    """Backups of the files we write, our patch mods, and the update check's
+    baselines and patch notes. `~/.local/share/stellaris-patcher/`."""
     return _xdg("XDG_DATA_HOME", ".local/share")
 
 

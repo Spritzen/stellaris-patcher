@@ -4,9 +4,11 @@ description: Add or change a fix in the Cold Steel Mix patch, with its tests and
 ---
 
 Follow [Add a fix](../../../docs/patches/cold-steel-mix.md#add-a-fix) in
-docs/patches/cold-steel-mix.md.
+docs/patches/cold-steel-mix.md, or
+[Drop a fix](../../../docs/patches/cold-steel-mix.md#drop-a-fix) to take one
+out.
 
-- Only add a fix the user has agreed to
+- Only add, change or drop a fix the user has agreed to
   ([decision 25](../../../docs/decisions.md)). If it came from a report but
   wasn't agreed yet, ask first.
 - Read [patch-rules.md](../../../docs/reference/patch-rules.md) before

@@ -20,8 +20,8 @@ the gotchas.** A pass changes words only, never what the code does.
 3. **Go through every comment and docstring** in
    [src/](../src/stellaris_patcher/), [tests/](../tests/),
    [tools/](../tools/), the [Makefile](../Makefile),
-   [.devcontainer/](../.devcontainer/) and
-   [.github/workflows/](../.github/workflows/).
+   [.devcontainer/](../.devcontainer/), [.github/workflows/](../.github/workflows/)
+   and [.github/ci/](../.github/ci/).
 
 4. **Check each against the code.** Open the file, function, flag or
    command it names and confirm it still exists and still does that. Run a

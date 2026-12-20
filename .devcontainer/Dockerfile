@@ -13,7 +13,8 @@ ARG USER_GID=1000
 #   base-devel/git/github-cli  build + VCS
 #   nodejs/npm                 VS Code extensions, Claude Code fallback install
 #   sqlite                     inspect launcher-v2.sqlite (mod registry + playsets)
-#   librsvg                    rsvg-convert: render data/patch-icon.svg to thumbnail.png
+#   librsvg                    rsvg-convert: render data/patch-icon.svg to thumbnail.png,
+#                              and the Workshop collection's images
 RUN pacman -Syu --noconfirm --needed \
         base-devel \
         git \
