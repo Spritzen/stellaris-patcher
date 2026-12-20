@@ -93,7 +93,7 @@ and empty the rest:
 
 | Keep | Change |
 |---|---|
-| `FixError`, `Outcome`, `Made`, `plan()`, `patched_mods()`, `workshop_key()`, `own_keys()` | `NAME`: the mod's name in the launcher |
+| `FixError`, `Outcome`, `Made`, `plan()`, `initializer_clashes()`, `patched_mods()`, `workshop_key()`, `own_keys()` | `NAME`: the mod's name in the launcher |
 | `workshop_description()`, after editing its wording | `FOLDER`: its folder in `~/.local/share/stellaris-patcher/mods/` |
 | | `LINK` and `KEY`: its link in `mod/` and its playset key |
 | | `PLAYSET`: your playset's name |

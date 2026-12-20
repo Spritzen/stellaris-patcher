@@ -39,7 +39,8 @@
 		// Cold Steel's settings, read-only: a hand-set Steam or game data folder.
 		"source=${localEnv:HOME}/.config/cold-steel,target=${localEnv:HOME}/.config/cold-steel,type=bind,readonly",
 
-		// Our own data: backups of what we write, and our patch work. On the host,
+		// Our own data: backups of what we write, our patch mods, and the update
+		// check's baselines and patch notes. On the host,
 		// so links into the game's mod/ folder work there, and survive rebuilds.
 		"source=${localEnv:HOME}/.local/share/stellaris-patcher,target=${localEnv:HOME}/.local/share/stellaris-patcher,type=bind",
 

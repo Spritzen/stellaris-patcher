@@ -2983,16 +2983,15 @@ def _append_lines(data: bytes, block: Entry, lines: list[str]) -> tuple[int, int
     return at, at, b"".join(eol + indent + line.encode() for line in lines)
 
 
-# 44. Starbase Extended's starbase trigger counts the game's arkships
+# 44. Starbase Extended's starbase trigger names ship sizes nothing defines
 
 
 TRIGGERS = "common/scripted_triggers"
 STARBASE_COMPONENTS, ARKSHIPS = "ship_uses_starbase_components", "is_arkship_ship"
-# ACoT's sizes in Starbase Extended's copy of the game's trigger, 21 since 1.3.7,
-# each log at every one of the trigger's 61 uses without ACoT. 1.3.6 also named the
-# game's tier-3 arkships, so they were offered the game's starbase combat computers,
-# which lack every arkship action. 1.3.7 dropped them. The arkship check stays in
-# case they come back.
+# Starbase Extended's copy of the game's trigger names 21 of ACoT's sizes. Without
+# ACoT, each logs at every one of the trigger's 61 uses. Its 1.3.6 named the game's
+# tier-3 arkships too, which were then offered the game's starbase combat computers,
+# lacking every arkship action. The arkship check stays in case they come back.
 _SHIP_SIZE = re.compile(rb"\bis_ship_size\s*=\s*(\w+)")
 
 

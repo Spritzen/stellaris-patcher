@@ -42,7 +42,8 @@ def check_files(files: dict[str, bytes]) -> list[str]:
     """What's wrong with the files, in plain words. Empty if nothing.
 
     One typo breaks a file in game, so every script file must parse, and
-    every localisation file must name its language.
+    every localisation file must start with a byte-order mark, which the
+    game skips a file without, and name its language.
     """
     problems: list[str] = []
     for path, data in files.items():
