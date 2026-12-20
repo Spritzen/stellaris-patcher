@@ -16,6 +16,34 @@ them.
   again with Steam's Edit.
 - The history starts at the 4.5.2 update. Earlier uploads weren't copied.
 
+## 20 December 2026, 12:02
+
+Built from `6fe4803`, with the changes after the Real Space 4.0.13 update
+check, which weren't merged yet: fixes 43, 46, 47, 49 and 51 dropped after
+Real Space 4.0.13, fix 1's Inquisitor models dropped after System Scale
+1.8.10, fix 45's Real Space part dropped, and fix 55 for Ships in Scaling
+1.20. The patch has 69 files.
+
+```text
+2026.12.20
+
+Checked with Real Space 4.0.13, System Scale 1.8.10, Ships in Scaling 1.20 and Stellar AI 0.21.6. Real Space and System Scale now carry six of the patch's changes themselves, so the patch drops them. One new fix: Ships in Scaling's titan ranges.
+
+Real Space - Ships in Scaling
+Ships in Scaling 1.20 shrinks the collateral damage of titans, Ion Cannons and arkships to about a sixth of the game's range. The game's ranges won over its values, and now its values apply.
+
+Real Space 4.0
+Real Space 4.0.13 now does these itself, so the patch no longer changes them:
+Four-star systems have their star classes, as in 4.5.3.
+The Unbidden's ships and anchor stations have models, as in 4.6.
+The two Scion Fallen Empires get their Absolute ethic with Willpower, as in 4.6.
+The Caravaneers' home system can spawn, and their third fleet, the Racket, gets its species, as in 4.6.2.
+The Dyson Swarm no longer lists systems with a Dyson Sphere among the best places to build one, as in 4.6.1.
+
+Real Space - System Scale
+System Scale 1.8.10 now has models for the Inquisitor style's ring worlds and city planet, so the patch no longer adds them.
+```
+
 ## 10 December 2026, 22:05
 
 Built from `43a2abe`: fix 54, fix 53 and the Stellar AI trade policy line

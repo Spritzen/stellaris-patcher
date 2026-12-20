@@ -10,7 +10,6 @@ from stellaris_patcher.paradox.script import scan, value_of
 from stellaris_patcher.patchmod import cold_steel_mix
 from stellaris_patcher.patchmod.cold_steel_mix import (
     FixError,
-    add_missing_entities,
     mirror_scale,
     repoint_slots,
     section_slots,
@@ -164,46 +163,6 @@ def test_mirror_scale_refuses_a_mod_that_scales_by_two_factors() -> None:
     mod = b'entity = { name = "a" scale = 2 }\nentity = { name = "b" scale = 3 }\n'
     with pytest.raises(FixError, match="one factor"):
         mirror_scale(game, mod)
-
-
-# Fix 1: add_missing_entities, for System Scale's planets file
-
-
-GAME_PLANETS = b"""entity = { name = "a_01_ring_entity" cull_radius = 500.0 attach = { l = "x" } }
-entity = { name = "b_01_ring_entity" cull_radius = 500.0 attach = { l = "x" } }
-entity = { name = "c_01_ring_entity" cull_radius = 500.0 attach = { l = "x" } }
-entity = { name = "a_01_full_entity" pdxmesh = "full" locator = { position = { 450 } } }
-entity = { name = "new_01_ring_entity" cull_radius = 500.0 attach = { l = "x" } texture = "new" }
-entity = { name = "new_01_full_entity" pdxmesh = "full" locator = { position = { 450 } } }
-entity = { name = "new_01_seam_entity" attach = { l = "x" } }
-"""
-MOD_PLANETS = b"""@ring = 6
-entity = { name = "a_01_ring_entity" scale = @ring cull_radius = @cull attach = { l = "x" } }
-entity = { name = "b_01_ring_entity" scale = @ring cull_radius = @cull attach = { l = "x" } }
-entity = { name = "c_01_ring_entity" scale = @ring cull_radius = 500.0 attach = { l = "x" } }
-entity = { name = "a_01_full_entity" pdxmesh = "full" locator = { position = { @far } } }"""
-
-
-def test_add_missing_entities_follows_what_the_mod_does_in_most_styles() -> None:
-    out, added, skipped = add_missing_entities(GAME_PLANETS, MOD_PLANETS)
-    assert out.startswith(MOD_PLANETS + b"\n\n")  # the mod's own file stays whole
-    assert added == ["new_01_ring_entity", "new_01_full_entity"]
-    assert skipped == ["new_01_seam_entity"]  # no other style to follow
-    assert (
-        b'entity = { name = "new_01_ring_entity"\n\tscale = @ring cull_radius = @cull '
-        b'attach = { l = "x" } texture = "new" }'
-    ) in out  # the game's entity, with the values two of three styles have
-    # the same entity as a_01_'s, so the mod's copy of it, renamed
-    assert (
-        b'entity = { name = "new_01_full_entity" pdxmesh = "full" '
-        b"locator = { position = { @far } } }\n" in out
-    )
-
-
-def test_add_missing_entities_skips_a_part_whose_blocks_the_mod_changes() -> None:
-    mod = MOD_PLANETS.replace(b'l = "x" } }', b'l = "y" } }')
-    _, added, skipped = add_missing_entities(GAME_PLANETS, mod)
-    assert "new_01_ring_entity" in skipped and added == ["new_01_full_entity"]
 
 
 # Fix 2: repoint_slots
@@ -2089,56 +2048,6 @@ def test_fix_42_is_left_out_once_another_mod_ships_the_trait(game: Game) -> None
         cold_steel_mix.fix_volcanic_climate_mods(layers)
 
 
-# Fix 43: Real Space's star classes and 4.5.3's four-star classes
-
-STARS = "common/star_classes/00_star_classes.txt"
-GAME_STARS = """sc_g = { class = g_star planet = { key = pc_g_star } }
-sc_quaternary_1 = { # four stars
-\tclass = f_star
-\tplanet = { key = pc_f_star }
-\tcrisis_star_class = sc_crisis_quaternary_1
-\tspawn_odds = 0
-}
-sc_crisis_quaternary_1 = {
-\tclass = m_star
-\tplanet = { key = pc_m_star }
-}
-"""
-STAR_PLANETS = {"common/planet_classes/00_star_classes.txt": "pc_f_star = { }\npc_m_star = { }"}
-QUATERNARY_COPY = "common/star_classes/stellaris_patcher_cold_steel_mix_quaternary_stars.txt"
-
-
-def _stars(game: Game, real_space: str) -> Layers:
-    return _layers(
-        game,
-        {GAME: {STARS: GAME_STARS, **STAR_PLANETS}, cold_steel_mix.REAL_SPACE: {STARS: real_space}},
-    )
-
-
-def test_fix_43_ships_the_games_four_star_classes_unchanged(game: Game) -> None:
-    files, notes = cold_steel_mix.fix_quaternary_stars(_stars(game, "sc_g = { icon_scale = 0.7 }"))
-    text = files[QUATERNARY_COPY]
-    assert b"sc_quaternary_1 = { # four stars\n\tclass = f_star" in text
-    assert b"sc_crisis_quaternary_1 = {\n\tclass = m_star" in text
-    assert b"sc_g" not in text
-    assert notes == ["sc_quaternary_1, from the game", "sc_crisis_quaternary_1, from the game"]
-    assert check_files(files) == []
-
-
-def test_fix_43_is_left_out_once_real_space_has_the_classes(game: Game) -> None:
-    with pytest.raises(FixError, match="Every four-star class is in use now"):
-        cold_steel_mix.fix_quaternary_stars(_stars(game, GAME_STARS))
-
-
-def test_fix_43_is_left_out_if_a_class_names_a_missing_planet(game: Game) -> None:
-    layers = _layers(
-        game,
-        {GAME: {STARS: GAME_STARS}, cold_steel_mix.REAL_SPACE: {STARS: "sc_g = { }"}},
-    )
-    with pytest.raises(FixError, match="names planet classes nothing defines: pc_f_star"):
-        cold_steel_mix.fix_quaternary_stars(layers)
-
-
 # Fix 44: Starbase Extended's starbase trigger, the game's arkships and ACoT's sizes
 
 GAME_TRIGGERS = "common/scripted_triggers/07_scripted_triggers_ships.txt"
@@ -2414,7 +2323,6 @@ def test_every_fix_with_a_mod_in_the_real_cold_steel_mix_applies() -> None:
 # Fix 45: the game's Megacorp triggers by their names before 4.6
 
 MEGACORP_DLC = "has_megacorp_dlc = { host_has_dlc = Megacorp }\nhas_not_megacorp_dlc = { }\n"
-CARAVANEERS = "init = {\n\tusage_odds = { modifier = { has_megacorp = yes add = 100 } }\n}\n"
 
 
 def _megacorp(game: Game, triggers: str = MEGACORP_DLC) -> Layers:
@@ -2422,9 +2330,6 @@ def _megacorp(game: Game, triggers: str = MEGACORP_DLC) -> Layers:
         game,
         {
             GAME: {"common/scripted_triggers/00_scripted_triggers.txt": triggers},
-            cold_steel_mix.REAL_SPACE: {
-                "common/solar_system_initializers/megacorp.txt": CARAVANEERS,
-            },
             cold_steel_mix.DIVERSE_ROOMS: {
                 "prescripted_countries/99_countries.txt": (
                     "corp = {\n\tplayable = has_megacorp # has_not_megacorp\n}\n"
@@ -2442,7 +2347,7 @@ def test_fix_45_calls_the_new_name_by_each_old_name_a_mod_uses(game: Game) -> No
             b"has_megacorp = {\n\thas_megacorp_dlc = yes\n}\n"
         )
     }
-    assert notes == ["has_megacorp calls has_megacorp_dlc, for Diverse Rooms, Real Space"]
+    assert notes == ["has_megacorp calls has_megacorp_dlc, for Diverse Rooms"]
     assert check_files(files) == []
 
 
@@ -2452,151 +2357,10 @@ def test_fix_45_is_left_out_once_the_old_names_are_defined(game: Game) -> None:
         cold_steel_mix.fix_megacorp_triggers(layers)
 
 
-# Fix 46: Real Space's shader file and the game's 4.6 effects
-
-GAME_SHADER = """Includes = {
-\t"code.fxh"
-}
-
-Effect Old
-{
-\tVertexShader = "VertexCode"
-\tPixelShader = "PixelOld"
-}
-
-Effect New
-{
-\tVertexShader = "VertexCode"
-\tPixelShader = "PixelNew"
-\t#PixelShader = "PixelNobodyHas"
-}
-"""
-SHADER_CODE = "VertexShader =\n{\n\tMainCode VertexCode\n\t[[ ]]\n}\n"
-SHADER_CODE += "PixelShader =\n{\n\tMainCode PixelNew\n\t[[ ]]\n}\n"
-RS_SHADER = (
-    'Includes = {\r\n\t"code.fxh"\r\n}\r\n\r\nPixelShader =\r\n{\r\n\tMainCode PixelOld\r\n'
-    '\t[[ ]]\r\n}\r\n\r\nEffect Old\r\n{\r\n\tVertexShader = "VertexCode"\r\n'
-    '\tPixelShader = "PixelOld"\r\n}\r\n\r\nEffect OmniMesh\r\n{\r\n'
-    '\tVertexShader = "VertexCode"\r\n\tPixelShader = "PixelOld"\r\n}'
-)
-
-
-def _shaders(game: Game, real_space: str = RS_SHADER) -> Layers:
-    return _layers(
-        game,
-        {
-            GAME: {cold_steel_mix.SHADER: GAME_SHADER, "gfx/FX/code.fxh": SHADER_CODE},
-            cold_steel_mix.REAL_SPACE: {cold_steel_mix.SHADER: real_space},
-        },
-    )
-
-
-def test_fix_46_adds_the_games_missing_effects_to_real_spaces_shader(game: Game) -> None:
-    files, notes = cold_steel_mix.fix_shader_effects(_shaders(game))
-    text = files[cold_steel_mix.SHADER]
-    assert text.startswith(RS_SHADER.encode())
-    assert b'Effect New\r\n{\r\n\tVertexShader = "VertexCode"\r\n\tPixelShader = "PixelNew"' in text
-    assert text.count(b"Effect Old") == 1
-    assert b"\n" not in text.replace(b"\r\n", b"")
-    assert notes == ["1 of the game's effects added: New"]
-
-
-def test_fix_46_is_left_out_once_real_space_has_every_effect(game: Game) -> None:
-    with pytest.raises(FixError, match="has every effect the game's has now"):
-        cold_steel_mix.fix_shader_effects(_shaders(game, GAME_SHADER))
-
-
-def test_fix_46_is_left_out_if_an_effect_uses_code_real_space_lacks(game: Game) -> None:
-    layers = _shaders(game, RS_SHADER.replace('\t"code.fxh"\r\n', ""))
-    with pytest.raises(FixError, match="uses PixelNew, VertexCode, which Real Space's file lacks"):
-        cold_steel_mix.fix_shader_effects(layers)
-
-
-# Fix 47: Real Space's Scion Fallen Empires and 4.6's Absolute ethics
-
-FEDERATIONS = "common/solar_system_initializers/federations_initializers.txt"
-GAME_SCION = """scion_fallen_1 = {
-\tplanet = {
-\t\tinit_effect = {
-\t\t\tcreate_country = {
-\t\t\t\teffect = {
-\t\t\t\t\tif = {
-\t\t\t\t\t\tlimit = { has_force_of_will_dlc = yes }
-\t\t\t\t\t\tshift_ethic = ethic_absolute_materialist
-\t\t\t\t\t}
-\t\t\t\t\tset_country_flag = fallen_empire_1
-\t\t\t\t}
-\t\t\t}
-\t\t}
-\t}
-}
-"""
-RS_SCION = """scion_fallen_1 = {
-\tclass = rs_stars
-\tplanet = {
-\t\tinit_effect = {
-\t\t\tcreate_country = {
-\t\t\t\teffect = { set_country_flag = scion_master }
-\t\t\t}
-\t\t\tcreate_country = {
-\t\t\t\teffect = {
-\t\t\t\t\tset_country_flag = fallen_empire_1
-\t\t\t\t}
-\t\t\t}
-\t\t}
-\t}
-}
-"""
-
-
-def _scions(game: Game, real_space: str = RS_SCION) -> Layers:
-    return _layers(
-        game,
-        {GAME: {FEDERATIONS: GAME_SCION}, cold_steel_mix.REAL_SPACE: {FEDERATIONS: real_space}},
-    )
-
-
-def test_fix_47_ships_real_spaces_whole_file_with_the_games_ethic_shift(game: Game) -> None:
-    layers = _scions(game, RS_SCION + "shattered_ring_start = { }\n")
-    files, notes = cold_steel_mix.fix_scion_ethics(layers)
-    assert list(files) == [FEDERATIONS]  # at its own path, so no system is defined twice
-    text = files[FEDERATIONS]
-    assert (
-        b"\t\t\t\teffect = {\n"
-        b"\t\t\t\t\tif = {\n"
-        b"\t\t\t\t\t\tlimit = { has_force_of_will_dlc = yes }\n"
-        b"\t\t\t\t\t\tshift_ethic = ethic_absolute_materialist\n"
-        b"\t\t\t\t\t}\n"
-        b"\t\t\t\t\tset_country_flag = fallen_empire_1\n"
-    ) in text
-    assert text.count(b"shift_ethic") == 1  # not in the scion master's country
-    assert text.endswith(b"shattered_ring_start = { }\n")  # the rest of Real Space's file stays
-    assert notes == [
-        "scion_fallen_1: the game's ethic shift added",
-        f"Real Space's {FEDERATIONS}, whole",
-    ]
-    assert check_files(files) == []
-    assert cold_steel_mix.initializer_clashes(layers, files) == []
-
-
-def test_fix_47_keeps_real_spaces_line_ends(game: Game) -> None:
-    files, _ = cold_steel_mix.fix_scion_ethics(_scions(game, RS_SCION.replace("\n", "\r\n")))
-    text = files[FEDERATIONS]
-    assert b"shift_ethic = ethic_absolute_materialist\r\n" in text
-    assert b"\n" not in text.replace(b"\r\n", b"")
-
-
-def test_fix_47_is_left_out_once_real_space_shifts_the_ethic(game: Game) -> None:
-    real_space = RS_SCION.replace(
-        "set_country_flag = fallen_empire_1", "set_country_flag = fallen_empire_1 shift_ethic = x"
-    )
-    with pytest.raises(FixError, match="No system Real Space wins lacks"):
-        cold_steel_mix.fix_scion_ethics(_scions(game, real_space))
-
-
 # Fix 48: Stewart's Resolve, and Real Space's is_trinary
 
 SPECIAL = "common/solar_system_initializers/special_system_initializers.txt"
+STARS = "common/star_classes/00_star_classes.txt"
 GAME_STEWARTS = """stewarts_resolve_system = {
 \tclass = "sc_quaternary_1"
 \tusage_odds = @spawn_system_extreme
@@ -2608,7 +2372,12 @@ GAME_STEWARTS = """stewarts_resolve_system = {
 RS_TRINARY = "is_trinary = {\n\tOR = {\n\t\tis_star_class = sc_trinary_1\n\t}\n}\n"
 
 
-def _stewarts(game: Game, special: str = "polaris = { }", trinary: str = RS_TRINARY) -> Layers:
+def _stewarts(
+    game: Game,
+    special: str = "polaris = { }",
+    trinary: str = RS_TRINARY,
+    stars: str = "sc_g = { }\nsc_quaternary_1 = { }",
+) -> Layers:
     return _layers(
         game,
         {
@@ -2621,7 +2390,7 @@ def _stewarts(game: Game, special: str = "polaris = { }", trinary: str = RS_TRIN
             },
             cold_steel_mix.REAL_SPACE: {
                 SPECIAL: special,
-                STARS: "sc_g = { }",
+                STARS: stars,
                 "common/scripted_triggers/realspace_scripted_triggers.txt": trinary,
             },
         },
@@ -2659,63 +2428,9 @@ def test_fix_48_is_left_out_once_the_system_is_defined(game: Game) -> None:
         cold_steel_mix.fix_stewarts_resolve(_stewarts(game, special=GAME_STEWARTS))
 
 
-# Fix 49: Real Space's Dyson Swarm and 4.6.1's Dyson Sphere filter
-
-SWARM_FILE = "common/megastructures/18_dyson_swarm.txt"
-GAME_SWARM = """dyson_swarm_1 = {
-\tbuild_time = 1080
-\ttooltip_system_filter = {
-\t\tsystem_has_dyson_swarm = no
-\t\tsystem_has_dyson_sphere = no
-\t\tis_multiple_star = no
-\t}
-}
-"""
-REAL_SPACE_SWARM = """dyson_swarm_1 = {\r
-\tbuild_time = 1080 # 3 years\r
-\ttooltip_system_filter = {\r
-\t\tsystem_has_dyson_swarm = no\r
-\t\tis_binary_star = no\r
-\t\tis_paired = no\r
-\t}\r
-}\r
-"""
-
-
-def _swarm(game: Game, real_space: str | None) -> Layers:
-    mods: dict[str, dict[str, str]] = {GAME: {SWARM_FILE: GAME_SWARM}}
-    if real_space is not None:
-        mods[cold_steel_mix.REAL_SPACE] = {SWARM_FILE: real_space}
-    return _layers(game, mods)
-
-
-def test_fix_49_adds_the_games_dyson_sphere_line_and_keeps_real_spaces_own(game: Game) -> None:
-    files, notes = cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, REAL_SPACE_SWARM))
-    [(path, swarm)] = files.items()
-    assert path.startswith("common/megastructures/z") and path > SWARM_FILE
-    assert (
-        b"\t\tsystem_has_dyson_swarm = no\n\t\tsystem_has_dyson_sphere = no\n"
-        b"\t\tis_binary_star = no\n\t\tis_paired = no\n\t}"
-    ) in swarm
-    assert b"is_multiple_star" not in swarm and b"# 3 years" in swarm and b"\r" not in swarm
-    assert notes == [
-        "dyson_swarm_1, from Real Space: its tooltip_system_filter gets the game's "
-        "system_has_dyson_sphere"
-    ]
-    assert check_files(files) == []
-
-
-def test_fix_49_is_left_out_once_real_space_has_the_line(game: Game) -> None:
-    real_space = REAL_SPACE_SWARM.replace(
-        "\t\tis_paired = no\r\n", "\t\tis_paired = no\r\n\t\tsystem_has_dyson_sphere = no\r\n"
-    )
-    with pytest.raises(FixError, match="filter has the game's system_has_dyson_sphere"):
-        cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, real_space))
-
-
-def test_fix_49_is_left_out_once_the_swarm_isnt_real_spaces(game: Game) -> None:
-    with pytest.raises(FixError, match="doesn't come from Real Space now"):
-        cold_steel_mix.fix_dyson_swarm_filter(_swarm(game, None))
+def test_fix_48_is_left_out_while_the_playset_lacks_its_star_class(game: Game) -> None:
+    with pytest.raises(FixError, match="star class sc_quaternary_1 isn't defined"):
+        cold_steel_mix.fix_stewarts_resolve(_stewarts(game, stars="sc_g = { }"))
 
 
 # Fix 50: More Events Mod's Surveyor probe and the game's first-contact story
@@ -2775,49 +2490,6 @@ def test_fix_50_is_left_out_once_the_mod_checks_the_country_type(game: Game) -> 
 def test_fix_50_is_left_out_once_the_event_fires_no_story(game: Game) -> None:
     with pytest.raises(FixError, match=r"doesn't fire story\.7 now"):
         cold_steel_mix.fix_surveyor_contact(_surveyor(game, SURVEYOR.replace("story.7", "story.8")))
-
-
-# Fix 51: the game's Racket species effect by its name before 4.6.2
-
-RACKET_EFFECTS = "create_racket_species_effect = { create_species = { name = Racket } }\n"
-RACKET_CALL = (
-    "caravaneer_init = {\n\tinit_effect = {\n\t\tcreate_ratling_species_effect = yes\n\t}\n}\n"
-)
-
-
-def _racket(game: Game, effects: str = RACKET_EFFECTS, call: str = RACKET_CALL) -> Layers:
-    return _layers(
-        game,
-        {
-            GAME: {"common/scripted_effects/caravaneer_scripted_effects.txt": effects},
-            cold_steel_mix.REAL_SPACE: {
-                "common/solar_system_initializers/megacorp_intializers.txt": call,
-            },
-        },
-    )
-
-
-def test_fix_51_calls_the_new_effect_by_the_old_name(game: Game) -> None:
-    files, notes = cold_steel_mix.fix_racket_species(_racket(game))
-    assert files == {
-        "common/scripted_effects/stellaris_patcher_cold_steel_mix_racket.txt": (
-            b"# Effect names 4.6.2 renamed, which some mods still use.\n"
-            b"create_ratling_species_effect = {\n\tcreate_racket_species_effect = yes\n}\n"
-        )
-    }
-    assert notes == [
-        "create_ratling_species_effect calls create_racket_species_effect, for Real Space"
-    ]
-    assert check_files(files) == []
-
-
-def test_fix_51_is_left_out_once_no_mod_uses_the_old_name(game: Game) -> None:
-    caught_up = RACKET_CALL.replace("ratling", "racket")
-    with pytest.raises(FixError, match="No mod uses"):
-        cold_steel_mix.fix_racket_species(_racket(game, call=caught_up))
-    defined = RACKET_EFFECTS + "create_ratling_species_effect = { }\n"
-    with pytest.raises(FixError, match="No mod uses"):
-        cold_steel_mix.fix_racket_species(_racket(game, effects=defined))
 
 
 # Fix 52: More Arcologies' hive and machine city districts and 4.6.2's gestalt housing
@@ -2955,11 +2627,69 @@ def test_fix_54_is_left_out_once_every_reward_goes_to_a_country(game: Game) -> N
         cold_steel_mix.fix_rift_rewards(_wargames(game, mended))
 
 
+# Fix 55: Ships in Scaling's scripted variables and the game's file that sorts first
+
+GAME_SHIP_VARS = "common/scripted_variables/03_scripted_variables_ships.txt"
+SIS_VARS = "common/scripted_variables/shipsinscaling_scripted_variables_ships.txt"
+GAME_COLLATERAL = "@perdition_beam_collateral_range = 40\n@ion_cannon_collateral_range = 20\n"
+SIS_COLLATERAL = (
+    "@perdition_beam_collateral_range = 7 #40\r\n@ion_cannon_collateral_range = 3 #20\r\n"
+    "@sis_own_range = 5\r\n"
+)
+
+
+def _sis_vars(game: Game, sis: str = SIS_COLLATERAL, path: str = SIS_VARS) -> Layers:
+    return _layers(
+        game,
+        {GAME: {GAME_SHIP_VARS: GAME_COLLATERAL}, cold_steel_mix.SHIPS_IN_SCALING: {path: sis}},
+    )
+
+
+def test_fix_55_sets_ships_in_scalings_values_in_a_file_that_sorts_first(game: Game) -> None:
+    files, notes = cold_steel_mix.fix_sis_variables(_sis_vars(game))
+    [(path, data)] = files.items()
+    assert path.startswith("common/scripted_variables/!") and path < GAME_SHIP_VARS
+    assert data.endswith(
+        b"\n@perdition_beam_collateral_range = 7\n@ion_cannon_collateral_range = 3\n"
+    )
+    assert b"sis_own_range" not in data  # nothing else defines it, so Ships in Scaling's wins
+    assert notes == [
+        "@perdition_beam_collateral_range: Ships in Scaling's 7, not the game's 40",
+        "@ion_cannon_collateral_range: Ships in Scaling's 3, not the game's 20",
+    ]
+    assert check_files(files) == []
+
+
+def test_fix_55_leaves_out_a_variable_whose_value_is_the_same(game: Game) -> None:
+    sis = SIS_COLLATERAL.replace("= 3 #20", "= 20")
+    files, notes = cold_steel_mix.fix_sis_variables(_sis_vars(game, sis))
+    assert b"ion_cannon" not in next(iter(files.values())) and len(notes) == 1
+
+
+def test_fix_55_is_left_out_once_ships_in_scalings_file_sorts_first(game: Game) -> None:
+    first = "common/scripted_variables/00_shipsinscaling_scripted_variables_ships.txt"
+    with pytest.raises(FixError, match="Every scripted variable Ships in Scaling sets wins now"):
+        cold_steel_mix.fix_sis_variables(_sis_vars(game, path=first))
+
+
+def test_fix_55_refuses_a_value_set_from_another_variable(game: Game) -> None:
+    sis = SIS_COLLATERAL.replace("= 7 #40", "= @sis_own_range")
+    with pytest.raises(FixError, match="not a number, now"):
+        cold_steel_mix.fix_sis_variables(_sis_vars(game, sis))
+
+
 # Systems defined twice
 
 
+FEDERATIONS = "common/solar_system_initializers/federations_initializers.txt"
+
+
+def _systems(game: Game) -> Layers:
+    return _layers(game, {cold_steel_mix.REAL_SPACE: {FEDERATIONS: "scion_fallen_1 = { }\n"}})
+
+
 def test_a_system_another_file_defines_is_a_clash(game: Game) -> None:
-    layers = _scions(game)
+    layers = _systems(game)
     copy = {"common/solar_system_initializers/!!_copy.txt": b"scion_fallen_1 = { }\nnew = { }\n"}
     assert cold_steel_mix.initializer_clashes(layers, copy) == ["scion_fallen_1"]
 
@@ -2972,6 +2702,6 @@ def test_a_fix_that_would_define_a_system_twice_is_left_out(
 
     fixes = ((99, "A copy", copies, (cold_steel_mix.REAL_SPACE,)),)
     monkeypatch.setattr(cold_steel_mix, "FIXES", fixes)
-    [outcome] = cold_steel_mix.plan(_scions(game))
+    [outcome] = cold_steel_mix.plan(_systems(game))
     assert outcome.left_out == "It would define systems another file defines: scion_fallen_1."
     assert outcome.files == {}

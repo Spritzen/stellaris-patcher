@@ -174,28 +174,9 @@ ASSETS = (
 )
 
 
-# System Scale changes more than sizes in these: ring world locators and cull
-# radii. So the fix keeps its whole file and adds only the entities it lacks.
-ADDED_ASSETS = ("gfx/models/planets/_planetary_entities.asset",)
-
-
 def fix_system_scale_assets(layers: Layers) -> Made:
     files: dict[str, bytes] = {}
     notes: list[str] = []
-    for path in ADDED_ASSETS:
-        _expect_winner(layers, path, SYSTEM_SCALE, "Real Space - System Scale")
-        data, added, skipped = add_missing_entities(
-            layers.read(GAME, path), layers.read(SYSTEM_SCALE, path)
-        )
-        if added:
-            files[path] = data
-            notes.append(f"{path}: {len(added)} entities back, as System Scale sizes their parts")
-        else:
-            notes.append(f"{path}: System Scale's copy has every game entity it can take now.")
-        notes += [
-            f"{path}: {name}: System Scale changes more than its size in most styles. Skipped."
-            for name in skipped
-        ]
     for path in ASSETS:
         _expect_winner(layers, path, SYSTEM_SCALE, "Real Space - System Scale")
         game, mod = layers.read(GAME, path), layers.read(SYSTEM_SCALE, path)
@@ -208,99 +189,6 @@ def fix_system_scale_assets(layers: Layers) -> Made:
     if not files:
         raise FixError("System Scale's copies have every game entity now.")
     return files, notes
-
-
-def add_missing_entities(game: bytes, mod: bytes) -> tuple[bytes, list[str], list[str]]:
-    """The mod's copy of a graphics file, with each entity the game has and it
-    lacks added at the end. Returns it, the names added, and those skipped.
-
-    A newer style's entity that's an older style's with the style renamed is
-    the mod's copy of that older one, renamed. Any other is the game's, with the
-    one-line values the mod changes in most styles of the same part, so long as
-    it changes no block in them. Otherwise it's skipped.
-    """
-    theirs = {e.name: e for e in _entities(mod)}
-    entities = _entities(game)
-    blocks: list[bytes] = []
-    added: list[str] = []
-    skipped: list[str] = []
-    for entity in entities:
-        if entity.name in theirs:
-            continue
-        part = _part(entity.name)
-        style = entity.name[: len(entity.name) - len(part)].encode()
-        older = [e for e in entities if e.name in theirs and _part(e.name) == part]
-        block = None
-        for other in older:
-            was = other.name[: len(other.name) - len(part)].encode()
-            if was and _words(game, other.entry).replace(was, style) == _words(game, entity.entry):
-                copy = theirs[other.name]
-                block = mod[copy.entry.start : copy.entry.end].replace(was, style)
-                break
-        if block is None:
-            block = _changed_like(game, mod, entity, [(e, theirs[e.name]) for e in older])
-        if block is None:
-            skipped.append(entity.name)
-            continue
-        blocks.append(block)
-        added.append(entity.name)
-    eol = b"\r\n" if b"\r\n" in mod else b"\n"
-    tail = b"".join(eol + eol + b.replace(b"\r\n", b"\n").replace(b"\n", eol) for b in blocks)
-    return mod.rstrip() + tail + eol, added, skipped
-
-
-def _words(data: bytes, entry: Entry) -> bytes:
-    """An entry's text without comments, whitespace as single spaces."""
-    return b" ".join(_COMMENT.sub(b"", data[entry.start : entry.end]).split())
-
-
-def _changed_like(
-    game: bytes, mod: bytes, entity: _Entity, older: list[tuple[_Entity, _Entity]]
-) -> bytes | None:
-    """The game's `entity`, with the one-line values (`scale`, `cull_radius`)
-    the mod changes in most of `older`, the same part in other styles: (the
-    game's, the mod's). None if most of them don't share one change, or the mod
-    changes a block in them."""
-
-    def values(data: bytes, e: _Entity) -> dict[bytes, Entry]:
-        return {c.key: c for c in children(data, e.entry) if not c.block}
-
-    def blocks(data: bytes, e: _Entity) -> list[bytes]:
-        return [_words(data, c) for c in children(data, e.entry) if c.block]
-
-    def text(data: bytes, found: dict[bytes, Entry], key: bytes) -> bytes:
-        return data[found[key].value : found[key].end].strip() if key in found else b""
-
-    changes: list[frozenset[tuple[bytes, bytes, bytes]]] = []
-    for ours, theirs in older:
-        if blocks(game, ours) != blocks(mod, theirs):
-            continue
-        before, after = values(game, ours), values(mod, theirs)
-        changes.append(
-            frozenset(
-                (k, text(game, before, k), text(mod, after, k))
-                for k in before.keys() | after.keys()
-                if text(game, before, k) != text(mod, after, k)
-            )
-        )
-    if not changes:
-        return None
-    change = max(set(changes), key=changes.count)
-    if changes.count(change) * 2 <= len(older):
-        return None
-    own = values(game, entity)
-    at = entity.entry.start
-    edits: list[tuple[int, int, bytes]] = []
-    for key, was, now in sorted(change):
-        if text(game, own, key) != was or not now:  # a value taken out: not a size
-            return None
-        if key in own:
-            spaced = game[own[key].value : own[key].value + 1].isspace()
-            edits.append((own[key].value - at, own[key].end - at, b" " * spaced + now))
-        else:
-            end = entity.name_entry.end - at
-            edits.append((end, end, b"\n\t" + key + b" = " + now))
-    return _edit(game[entity.entry.start : entity.entry.end], edits)
 
 
 @dataclass(frozen=True)
@@ -3095,41 +2983,6 @@ def _append_lines(data: bytes, block: Entry, lines: list[str]) -> tuple[int, int
     return at, at, b"".join(eol + indent + line.encode() for line in lines)
 
 
-# 43. Real Space's star classes predate 4.5.3's four-star classes
-
-
-STAR_CLASSES = "common/star_classes"
-QUATERNARY = ("sc_quaternary_1", "sc_crisis_quaternary_1")
-# 4.5.3 adds a four-star class and its crisis class for its new Stewart's Resolve
-# system. Real Space's whole copy of the game's 00_star_classes.txt lacks both, so
-# each of the game's is_quaternary_star checks logs them as unknown at load.
-_PLANET_KEY = re.compile(rb"\bkey\s*=\s*(\w+)")
-
-
-def fix_quaternary_stars(layers: Layers) -> Made:
-    """The game's four-star classes the playset lacks, unchanged, in a file of
-    their own. Neither spawns on its own: one has spawn_odds 0, crisis classes
-    have none. Only the game's Stewart's Resolve uses them: fix 48 adds it."""
-    defined = layers.defined(STAR_CLASSES)
-    missing = [name for name in QUATERNARY if name not in defined]
-    if not missing:
-        raise FixError("Every four-star class is in use now.")
-    planets = layers.defined("common/planet_classes")
-    bodies: list[bytes] = []
-    for name in missing:
-        data, entry = _game_entry(layers, STAR_CLASSES, name)
-        body = data[entry.start : entry.end]
-        unknown = sorted({k.decode() for k in _PLANET_KEY.findall(body)} - set(planets))
-        if unknown:
-            raise FixError(f"{name} names planet classes nothing defines: {', '.join(unknown)}.")
-        bodies.append(_copy(layers, data, entry, body))
-    text = b"# The game's 4.5.3 four-star classes, which Real Space's star classes lack\n"
-    text += _joined(bodies)
-    return {f"{STAR_CLASSES}/{TAIL}_quaternary_stars.txt": text}, [
-        f"{name}, from the game" for name in missing
-    ]
-
-
 # 44. Starbase Extended's starbase trigger counts the game's arkships
 
 
@@ -3189,14 +3042,14 @@ def fix_starbase_components(layers: Layers) -> Made:
 # 45. The game's Megacorp triggers, by the names 4.6 renamed
 
 
-# 4.6 renamed these two scripted triggers, without a line in its notes. Real Space's
-# Caravaneer home system and Diverse Rooms' prescripted empires still use the old ones.
+# 4.6 renamed these two scripted triggers, without a line in its notes. Diverse
+# Rooms' prescripted empires still use the old ones.
 RENAMED_TRIGGERS = {
     "has_megacorp": "has_megacorp_dlc",
     "has_not_megacorp": "has_not_megacorp_dlc",
 }
 MEGACORP_FOLDERS = ("common", "events", "prescripted_countries")
-MEGACORP_MODS = {REAL_SPACE: "Real Space", DIVERSE_ROOMS: "Diverse Rooms"}
+MEGACORP_MODS = {DIVERSE_ROOMS: "Diverse Rooms"}
 
 
 def _old_names_used(
@@ -3235,188 +3088,16 @@ def fix_megacorp_triggers(layers: Layers) -> Made:
     return {f"{TRIGGERS}/{TAIL}_megacorp.txt": text.encode()}, notes
 
 
-# 46. Real Space's shader file predates 4.6's effects
-
-
-SHADER = "gfx/FX/pdxmesh.shader"
-# Real Space ships the game's 4.5 pdxmesh.shader whole, with its own effects at
-# the end. 4.6's Unbidden ships and anchor stations use an effect it lacks, so
-# they load with no model. A shader file replaces the game's as a whole file.
-_EFFECT = re.compile(rb"^Effect[ \t]+(\w+)\s*\{", re.M)
-_SHADER_NAME = re.compile(rb'\b(?:VertexShader|PixelShader)\s*=\s*"(\w+)"')
-_MAIN_CODE = re.compile(rb"\bMainCode\s+(\w+)")
-_INCLUDES = re.compile(rb"^Includes\s*=\s*\{([^}]*)\}", re.M)
-
-
-def _effects(data: bytes) -> dict[bytes, tuple[int, int]]:
-    """Each top-level Effect block in a shader file, by name, to where it starts and ends."""
-    found: dict[bytes, tuple[int, int]] = {}
-    for match in _EFFECT.finditer(data):
-        depth, at = 0, match.end() - 1
-        while at < len(data):
-            depth += {ord("{"): 1, ord("}"): -1}.get(data[at], 0)
-            at += 1
-            if depth == 0:
-                break
-        if depth:
-            raise FixError(f"Effect {match.group(1).decode()} has no end in {SHADER}.")
-        found[match.group(1)] = (match.start(), at)
-    return found
-
-
-def _shader_code(layers: Layers, data: bytes) -> set[bytes]:
-    """The MainCode names a shader file can use: its own, and its includes'."""
-    names = set(_MAIN_CODE.findall(data))
-    includes = _INCLUDES.search(data)
-    for name in re.findall(rb'"([^"]+)"', includes.group(1) if includes else b""):
-        path = f"gfx/FX/{name.decode()}"
-        try:
-            names.update(_MAIN_CODE.findall(layers.read(layers.winner(path), path)))
-        except LayerError:
-            raise FixError(f"{SHADER} includes {path}, which nothing has.") from None
-    return names
-
-
-def fix_shader_effects(layers: Layers) -> Made:
-    """Real Space's whole shader file, with each of the game's effects it lacks
-    added at its end, unchanged. Real Space's own effects stay."""
-    _expect_winner(layers, SHADER, REAL_SPACE, "Real Space")
-    data, game = layers.read(REAL_SPACE, SHADER), layers.read(GAME, SHADER)
-    own, games = _effects(data), _effects(game)
-    missing = [name for name in games if name not in own]
-    if not missing:
-        raise FixError("Real Space's shader file has every effect the game's has now.")
-    code = _shader_code(layers, data)
-    eol = b"\r\n" if b"\r\n" in data else b"\n"
-    added: list[bytes] = []
-    for name in missing:
-        start, end = games[name]
-        body = game[start:end]
-        named = set(_SHADER_NAME.findall(_COMMENT.sub(b"", body)))
-        unknown = sorted(n.decode() for n in named - code)
-        if unknown:
-            raise FixError(
-                f"The game's {name.decode()} uses {', '.join(unknown)}, "
-                "which Real Space's file lacks."
-            )
-        added.append(body.replace(b"\r\n", b"\n").replace(b"\n", eol))
-    comment = b"# The game's effects Real Space's copy lacks, added by the Cold Steel Mix patch"
-    text = data.rstrip() + eol + eol + comment + eol + (eol + eol).join(added) + eol
-    names = ", ".join(sorted(n.decode() for n in missing))
-    return {SHADER: text}, [f"{len(missing)} of the game's effects added: {names}"]
-
-
-# 47. Real Space's Scion Fallen Empires predate 4.6's Absolute ethics
-
-
-# With Willpower, 4.6 gives each Scion origin's Fallen Empire an Absolute ethic,
-# in an `if` at the start of its create_country effect. Real Space ships whole
-# copies of the game's federations_initializers.txt from before 4.6. When a
-# system is defined twice, the game keeps the first and rejects every system
-# after the second copy in its file, so the fix replaces Real Space's file.
-SHIFT_ETHIC = b"shift_ethic"
-
-
-def _descendants(data: bytes, entry: Entry, key: bytes) -> list[Entry]:
-    """Every block called `key` anywhere inside `entry`, outermost first."""
-    found: list[Entry] = []
-    for child in children(data, entry):
-        if not child.block:
-            continue
-        if child.key == key:
-            found.append(child)
-        found.extend(_descendants(data, child, key))
-    return found
-
-
-def _country_flags(data: bytes, effect: Entry) -> set[bytes]:
-    return {
-        data[c.value : c.end].strip()
-        for c in children(data, effect)
-        if c.key == b"set_country_flag" and not c.block
-    }
-
-
-def _line_indent(data: bytes, at: int) -> bytes:
-    return data[data.rfind(b"\n", 0, at) + 1 : at]
-
-
-def _ethic_shifts(data: bytes, entry: Entry) -> list[tuple[set[bytes], bytes]]:
-    """Each create_country effect in a game system that shifts an ethic: its
-    country flags, and its `if` blocks with shift_ethic, one line each, indent
-    taken off after the first line."""
-    found: list[tuple[set[bytes], bytes]] = []
-    for country in _descendants(data, entry, b"create_country"):
-        for effect in (c for c in children(data, country) if c.key == b"effect" and c.block):
-            shifts = [
-                c
-                for c in children(data, effect)
-                if c.key == b"if" and c.block and SHIFT_ETHIC in data[c.start : c.end]
-            ]
-            if not shifts:
-                continue
-            lines: list[bytes] = []
-            for shift in shifts:
-                indent = _line_indent(data, shift.start)
-                text = data[shift.start : shift.end].replace(b"\r\n", b"\n")
-                lines.extend(line.removeprefix(indent) for line in text.split(b"\n"))
-            found.append((_country_flags(data, effect), b"\n".join(lines)))
-    return found
-
-
-def fix_scion_ethics(layers: Layers) -> Made:
-    """Each Real Space file holding a game system whose Fallen Empire gets an
-    ethic shift, whole at its own path, with the game's `if` added at the start
-    of the matching country's effect. A copy of a system in another file would
-    make the game reject every system after Real Space's copy in its file."""
-    defined = layers.defined(INITIALIZERS)
-    edits: dict[str, list[tuple[int, int, bytes]]] = {}  # Real Space's file -> its edits
-    notes: list[str] = []
-    for path in layers.paths(GAME, INITIALIZERS):
-        game = layers.read(GAME, path)
-        for entry in scan(game):
-            if not entry.block or SHIFT_ETHIC not in game[entry.start : entry.end]:
-                continue
-            name = entry.key.decode()
-            layer, rs_path = defined.get(name, ("", ""))
-            if layer != REAL_SPACE or layers.winner(rs_path) != REAL_SPACE:
-                continue
-            data = layers.read(REAL_SPACE, rs_path)
-            rs = next(e for e in scan(data) if e.key == entry.key and e.block)
-            eol = b"\r\n" if b"\r\n" in data else b"\n"
-            found = 0
-            for flags, shift in _ethic_shifts(game, entry):
-                for country in _descendants(data, rs, b"create_country"):
-                    effect = next(
-                        (c for c in children(data, country) if c.key == b"effect" and c.block), None
-                    )
-                    if effect is None or not flags & _country_flags(data, effect):
-                        continue
-                    if SHIFT_ETHIC in data[effect.start : effect.end]:
-                        continue
-                    first = children(data, effect)[0]  # it has set_country_flag at least
-                    indent = _line_indent(data, first.start)
-                    text = shift.replace(b"\n", eol + indent)
-                    edits.setdefault(rs_path, []).append(
-                        (first.start, first.start, text + eol + indent)
-                    )
-                    found += 1
-            if found:
-                notes.append(f"{name}: the game's ethic shift added")
-    if not edits:
-        raise FixError("No system Real Space wins lacks one of the game's ethic shifts now.")
-    files = {path: _edit(layers.read(REAL_SPACE, path), found) for path, found in edits.items()}
-    return files, [*notes, *(f"Real Space's {path}, whole" for path in files)]
-
-
 # 48. Stewart's Resolve, 4.5.3's four-star system, which Real Space's files lack
 
 
 STEWARTS_RESOLVE = "stewarts_resolve_system"
 TRINARY = "is_trinary"
+STAR_CLASSES = "common/star_classes"
 # Real Space ships a whole copy of the game's special_system_initializers.txt from
-# before 4.5.3, so the system never spawns. Fix 43 gives it its star class. Its
-# star sizes and orbits are within those Real Space's own trinary systems use.
+# before 4.5.3, so the system never spawns. Its star class is Real Space's own since
+# 4.0.13. Its star sizes and orbits are within those Real Space's own trinary
+# systems use.
 # Real Space's Dyson sphere and ring world block multiple-star systems with its
 # own is_trinary, which counts three stars at most. Its Dyson swarm checks the
 # game's is_trinary_star, which is left alone: the game's other uses rely on it.
@@ -3444,17 +3125,15 @@ def _trinary_quaternary(layers: Layers) -> tuple[dict[str, bytes], str]:
 
 
 def fix_stewarts_resolve(layers: Layers) -> Made:
-    """The game's system, unchanged, in a file of its own. Its star class is
-    the playset's, or the game's that fix 43 adds."""
+    """The game's system, unchanged, in a file of its own, while the playset
+    defines its star class."""
     if STEWARTS_RESOLVE in layers.defined(INITIALIZERS):
         raise FixError(f"{STEWARTS_RESOLVE} is in use now.")
     data, entry = _game_entry(layers, INITIALIZERS, STEWARTS_RESOLVE)
     body = data[entry.start : entry.end]
     star = (value_of(data, entry, b"class") or b"").strip(b'"').decode()
-    if star not in layers.defined(STAR_CLASSES) and star not in QUATERNARY:
-        raise FixError(
-            f"{STEWARTS_RESOLVE}'s star class {star} isn't defined, nor added by fix 43."
-        )
+    if star not in layers.defined(STAR_CLASSES):
+        raise FixError(f"{STEWARTS_RESOLVE}'s star class {star} isn't defined.")
     for folder, names in (
         ("common/planet_classes", _SYSTEM_PLANET.findall(body)),
         ("common/deposits", _DEPOSIT.findall(body)),
@@ -3469,41 +3148,6 @@ def fix_stewarts_resolve(layers: Layers) -> Made:
     return files | trinary, [f"{STEWARTS_RESOLVE}, from the game", note]
 
 
-# 49. Real Space's Dyson Swarm lists Dyson Sphere systems
-
-
-DYSON_SWARM, SWARM_FILTER = "dyson_swarm_1", b"tooltip_system_filter"
-# 4.6.1: "Systems with Dyson Sphere are no longer listed in the potential systems to
-# build Dyson Swarms in." Real Space's copy of the game's whole file, from 4.5.2,
-# lacks this line in its filter. Its own star checks stay.
-SWARM_FILTER_LINES = (b"system_has_dyson_sphere",)
-
-
-def fix_dyson_swarm_filter(layers: Layers) -> Made:
-    """Real Space's first Dyson Swarm, in a file that sorts last, with each of
-    SWARM_FILTER_LINES its tooltip filter lacks, from the game's filter."""
-    found = _last_definition(layers, MEGASTRUCTURES, DYSON_SWARM)
-    if found is None or found[0] != REAL_SPACE:
-        raise FixError(f"{DYSON_SWARM} doesn't come from Real Space now.")
-    _, data, entry = found
-    game_data, game_entry = _game_entry(layers, MEGASTRUCTURES, DYSON_SWARM)
-    game_filter = _child(game_data, game_entry, SWARM_FILTER)
-    edits, names = _lacked_blocks(
-        data, _child(data, entry, SWARM_FILTER), game_data, game_filter, SWARM_FILTER_LINES, b"\n"
-    )
-    if not edits:
-        raise FixError(
-            f"Real Space's {DYSON_SWARM} filter has the game's "
-            f"{', '.join(k.decode() for k in SWARM_FILTER_LINES)}, or the game's lacks it, now."
-        )
-    text = b"# Real Space's Dyson Swarm, which lists no Dyson Sphere system, as in 4.6.1\n"
-    text += _copy(layers, data, entry, _mended(data, entry, edits))
-    return {_last_file(layers, MEGASTRUCTURES, "dyson_swarm"): text}, [
-        f"{DYSON_SWARM}, from Real Space: its {SWARM_FILTER.decode()} gets the game's "
-        f"{', '.join(names)}"
-    ]
-
-
 # 50. More Events Mod's Surveyor probe gives pirates the game's first-contact story
 
 
@@ -3514,6 +3158,22 @@ SURVEYOR_CONTACT = "mem_surveyor.3"  # on_first_contact with its probe. Fires st
 # also lets the probe contact other country types later, as More Events Mod chose.
 FIRST_CONTACT_STORY = b"story.7"
 NORMAL_COUNTRY = b"is_country_type = default"
+
+
+def _descendants(data: bytes, entry: Entry, key: bytes) -> list[Entry]:
+    """Every block called `key` anywhere inside `entry`, outermost first."""
+    found: list[Entry] = []
+    for child in children(data, entry):
+        if not child.block:
+            continue
+        if child.key == key:
+            found.append(child)
+        found.extend(_descendants(data, child, key))
+    return found
+
+
+def _line_indent(data: bytes, at: int) -> bytes:
+    return data[data.rfind(b"\n", 0, at) + 1 : at]
 
 
 def fix_surveyor_contact(layers: Layers) -> Made:
@@ -3548,40 +3208,6 @@ def fix_surveyor_contact(layers: Layers) -> Made:
     note = f"{SURVEYOR_CONTACT}: fires {FIRST_CONTACT_STORY.decode()} only for normal empires"
     text = f"namespace = {namespace}\n\n".encode() + body
     return {_first_file(layers, "events", "surveyor"): text}, [note]
-
-
-# 51. The game's Racket species effect, by the name 4.6.2 renamed
-
-
-EFFECTS = "common/scripted_effects"
-# 4.6.2 split create_ratling_species_effect into a Ketling effect and
-# create_racket_species_effect, and the game's own Caravaneer system calls the new
-# name where it called the old. Real Space's whole copy of that file still calls the
-# old one, which nothing defines now, so the Racket fleet gets no species.
-RENAMED_EFFECTS = {"create_ratling_species_effect": "create_racket_species_effect"}
-RENAMED_EFFECT_FOLDERS = ("common", "events")
-RACKET_MODS = {REAL_SPACE: "Real Space"}
-
-
-def fix_racket_species(layers: Layers) -> Made:
-    """Each old effect name a mod still uses, as a scripted effect that calls
-    the game's new one, as fix 45 does for triggers. The game's names only."""
-    defined = layers.defined(EFFECTS)
-    used = _old_names_used(layers, RENAMED_EFFECTS, RENAMED_EFFECT_FOLDERS)
-    blocks: list[str] = []
-    notes: list[str] = []
-    for old, new in RENAMED_EFFECTS.items():
-        if old not in used or old in defined:
-            continue
-        if new not in defined:
-            raise FixError(f"{new} isn't defined any more.")
-        blocks.append(f"{old} = {{\n\t{new} = yes\n}}\n")
-        mods = sorted(RACKET_MODS.get(layer, layer) for layer in used[old])
-        notes.append(f"{old} calls {new}, for {', '.join(mods)}")
-    if not blocks:
-        raise FixError("No mod uses an effect's name from before 4.6.2 now, or it's defined.")
-    text = "# Effect names 4.6.2 renamed, which some mods still use.\n" + "\n".join(blocks)
-    return {f"{EFFECTS}/{TAIL}_racket.txt": text.encode()}, notes
 
 
 # 52. More Arcologies' hive and machine city districts lack 4.6.2's gestalt housing
@@ -3734,6 +3360,49 @@ def _rift_rewards(data: bytes, entry: Entry) -> list[Entry]:
     ]
 
 
+# 55. Ships in Scaling's titan collateral ranges lose to the game's
+
+
+VARIABLES = "common/scripted_variables"
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+# Ships in Scaling 1.20 sets the titans', Ion Cannons' and arkships' collateral
+# ranges to about a sixth of the game's, in a file of its own. Scripted variables go
+# to the first file by name, and the game's 03_scripted_variables_ships.txt sorts
+# before Ships in Scaling's, so the game's values stay: their collateral damage
+# reaches about 6 times as far as Ships in Scaling means.
+
+
+def fix_sis_variables(layers: Layers) -> Made:
+    """Each scripted variable Ships in Scaling sets that another file's copy
+    beats with another value, set to Ships in Scaling's value in a file that
+    sorts first: the first copy of a variable wins."""
+    defined = layers.defined(VARIABLES)
+    lines: list[str] = []
+    notes: list[str] = []
+    for path in layers.paths(SHIPS_IN_SCALING, VARIABLES):
+        if layers.winner(path) != SHIPS_IN_SCALING:
+            continue
+        data = layers.read(SHIPS_IN_SCALING, path)
+        for name, entry in _variables(data).items():
+            layer, where = defined[name]
+            if (layer, where) == (SHIPS_IN_SCALING, path):
+                continue
+            rival = layers.read(layer, where)
+            ours, theirs = _text(data, entry).strip(), _text(rival, _variables(rival)[name]).strip()
+            if ours == theirs:
+                continue
+            if not _NUMBER.fullmatch(ours):
+                raise FixError(f"Ships in Scaling sets {name} to {ours}, not a number, now.")
+            whose = "the game's" if layer == GAME else f"{layer}'s"
+            lines.append(f"{name} = {ours}\n")
+            notes.append(f"{name}: Ships in Scaling's {ours}, not {whose} {theirs}")
+    if not lines:
+        raise FixError("Every scripted variable Ships in Scaling sets wins now, or it sets none.")
+    text = "# Ships in Scaling's values, which a file sorting before its own beats\n"
+    text += "".join(lines)
+    return {_first_file(layers, VARIABLES, "ship_variables"): text.encode()}, notes
+
+
 # The playset's problems the patch leaves to the mods' authors, for the Workshop
 # page. Each is a mod's own bug, too big to copy or soon to be fixed upstream.
 # Drop a line once its mod has fixed it.
@@ -3746,9 +3415,9 @@ FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
     ("Species and traits", (18, 19, 27, 42)),
     ("Planets and buildings", (37, 41, 52)),
     ("Events and stories", (6, 11, 12, 26, 38, 40, 50, 54)),
-    ("Galaxy and systems", (5, 28, 43, 45, 47, 48, 49, 51)),
-    ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44)),
-    ("Graphics and camera", (1, 4, 46)),
+    ("Galaxy and systems", (5, 28, 45, 48)),
+    ("Ships and starbases", (2, 3, 16, 29, 30, 31, 32, 33, 34, 44, 55)),
+    ("Graphics and camera", (1, 4)),
     ("Text and translations", (7, 10, 25, 36)),
 )
 
@@ -3764,9 +3433,8 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
     (
         1,
         (
-            "Newer-style Dyson spheres, quantum catapults, Starlit systems, Voidspawn storms, "
-            "and the Inquisitor style's ring worlds and city planet, have models again, at "
-            "System Scale's size"
+            "Newer-style Dyson spheres, quantum catapults, Starlit systems and Voidspawn "
+            "storms have models again, at System Scale's size"
         ),
         fix_system_scale_assets,
         (SYSTEM_SCALE,),
@@ -3993,15 +3661,6 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         (PLANETARY_DIVERSITY,),
     ),
     (
-        43,
-        (
-            "4.5.3's four-star star classes exist with Real Space, so the game's checks for "
-            "them no longer log errors"
-        ),
-        fix_quaternary_stars,
-        (REAL_SPACE,),
-    ),
-    (
         44,
         ("Starbase Extended's ACoT ship sizes no longer log errors without ACoT"),
         fix_starbase_components,
@@ -4010,27 +3669,11 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
     (
         45,
         (
-            "The Caravaneers' home system can spawn again with Real Space, and Diverse Rooms' "
-            "prescripted empires are offered as they should be: both check for Megacorp by its "
-            "name before 4.6"
+            "Diverse Rooms' prescripted empires are offered as they should be: they check for "
+            "Megacorp by its name before 4.6"
         ),
         fix_megacorp_triggers,
-        (REAL_SPACE, DIVERSE_ROOMS),
-    ),
-    (
-        46,
-        (
-            "The Unbidden's ships and anchor stations have models again with Real Space: its "
-            "shader file gets 4.6's effects"
-        ),
-        fix_shader_effects,
-        (REAL_SPACE,),
-    ),
-    (
-        47,
-        "Real Space's two Scion Fallen Empires get their Absolute ethic with Willpower, as in 4.6",
-        fix_scion_ethics,
-        (REAL_SPACE,),
+        (DIVERSE_ROOMS,),
     ),
     (
         48,
@@ -4042,25 +3685,11 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         (REAL_SPACE,),
     ),
     (
-        49,
-        "Real Space's Dyson Swarm no longer lists systems with a Dyson Sphere as places to "
-        "build one, as in 4.6.1",
-        fix_dyson_swarm_filter,
-        (REAL_SPACE,),
-    ),
-    (
         50,
         "More Events Mod's Surveyor probe no longer starts the game's first-contact story for "
         "pirates, who have no option to pick in it",
         fix_surveyor_contact,
         (MORE_EVENTS,),
-    ),
-    (
-        51,
-        "The Caravaneers' third fleet, the Racket, gets its species with Real Space, which "
-        "calls the game's species effect by its name before 4.6.2",
-        fix_racket_species,
-        (REAL_SPACE,),
     ),
     (
         52,
@@ -4075,5 +3704,12 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         "steps gave them to the rift, not to the empire exploring it",
         fix_rift_rewards,
         (MORE_EVENTS,),
+    ),
+    (
+        55,
+        "Titans', Ion Cannons' and arkships' collateral damage reaches as far as Ships in "
+        "Scaling scales it: about a sixth of the game's range",
+        fix_sis_variables,
+        (SHIPS_IN_SCALING,),
     ),
 )
