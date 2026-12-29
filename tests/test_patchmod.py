@@ -948,6 +948,20 @@ carrier_event = {\r
 \toption = {\r
 \t\tRoot.Owner = { random_owned_leader = { limit = { leader_class = scientist } } }\r
 \t}\r
+\toption = {\r
+\t\ttrigger = {\r
+\t\t\troot.owner = {\r
+\t\t\t\tany_owned_leader = {\r
+\t\t\t\t\tNOR = { has_leader_flag = expert has_leader_flag = newbie }\r
+\t\t\t\t}\r
+\t\t\t}\r
+\t\t}\r
+\t\towner = {\r
+\t\t\tcreate_leader = {\r
+\t\t\t\tclass = scientist\r
+\t\t\t}\r
+\t\t}\r
+\t}\r
 }\r
 """
 
@@ -972,15 +986,24 @@ def test_fix_26_picks_leaders_who_can_take_traits_for_normal_empires_only(
     )
     assert b"\t\t\t\t\t\tleader_class = scientist\n\t\t\t\t\t\tcan_leader_get_normal_trait" in data
     assert data.count(b"can_leader_get_normal_trait_trigger") == 2  # the option is left alone
+    # The new scientist has a species, and is offered only when nobody was picked.
+    assert b"create_leader = { species = owner_main_species\n\t\t\t\tclass = scientist" in data
+    assert (
+        b"NOT = { any_owned_leader = {\n"
+        b"\t\t\t\t\tOR = { has_leader_flag = expert has_leader_flag = newbie }\n"
+        b"\t\t\t\t} }\n"
+    ) in data
     assert notes == [
         "mem_under_blanket.1: starts only for normal empires",
         "mem_under_blanket.2: 2 scientist picks leave out an autocracy's ruler and heir, "
         "who can't take normal traits (can_leader_get_normal_trait)",
+        "mem_under_blanket.2: the new scientist gets the empire's main species, "
+        "and is offered only when no scientist was picked",
     ]
     assert check_files(files) == []
 
 
-def test_fix_26_is_left_out_once_the_mod_checks_both(game: Game) -> None:
+def test_fix_26_is_left_out_once_the_mod_mends_all(game: Game) -> None:
     mem = cold_steel_mix.MORE_EVENTS
     checked = BLANKET.replace(
         "is_homicidal = yes } }", "is_homicidal = yes } is_country_type = default }"
@@ -989,11 +1012,20 @@ def test_fix_26_is_left_out_once_the_mod_checks_both(game: Game) -> None:
         "leader_class = scientist",
         "leader_class = scientist can_leader_get_normal_trait_trigger = yes",
     )
+    mended = checked.replace("create_leader = {", "create_leader = { species = root")
+    layers = _layers(
+        game, {GAME: dict(NORMAL_TRAIT_RULE), mem: {"events/mem_under_blanket.txt": mended}}
+    )
+    with pytest.raises(FixError, match="starts only for normal empires, picks"):
+        cold_steel_mix.fix_under_blanket(layers)
+
+    # The new scientist is still mended while only that is left.
     layers = _layers(
         game, {GAME: dict(NORMAL_TRAIT_RULE), mem: {"events/mem_under_blanket.txt": checked}}
     )
-    with pytest.raises(FixError, match="starts only for normal empires, and picks"):
-        cold_steel_mix.fix_under_blanket(layers)
+    files, _ = cold_steel_mix.fix_under_blanket(layers)
+    (data,) = files.values()
+    assert b"species = owner_main_species" in data and b"id = mem_under_blanket.1" not in data
 
 
 def test_fix_26_skips_the_picks_once_the_game_rule_changes(game: Game) -> None:
@@ -1007,8 +1039,9 @@ def test_fix_26_skips_the_picks_once_the_game_rule_changes(game: Game) -> None:
     )
     files, notes = cold_steel_mix.fix_under_blanket(layers)
     (data,) = files.values()
-    assert b"is_country_type = default" in data and b"mem_under_blanket.2" not in data
-    assert notes[1] == (
+    assert b"is_country_type = default" in data and b"species = owner_main_species" in data
+    assert b"can_leader_get_normal_trait_trigger" not in data
+    assert notes[2] == (
         "The game rule can_leader_get_normal_trait doesn't call "
         "can_leader_get_normal_trait_trigger now. Skipped."
     )

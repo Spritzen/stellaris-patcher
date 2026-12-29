@@ -1326,41 +1326,44 @@ def _english_key(english: Sequence[list[str]], before: str | None, after: str | 
 
 
 # 26. More Events Mod's Under the Blanket story picks leaders the game won't give
-# its traits, and starts for Fallen Empires
+# its traits, starts for Fallen Empires, and creates a scientist without a species
 
 
 BLANKET_START = "mem_under_blanket.1"  # starts the story for any empire but a homicidal one
 BLANKET_PICKS = "mem_under_blanket.2"  # picks its scientists, an autocracy's ruler and heir too
 NORMAL_TRAIT = "can_leader_get_normal_trait"  # the game rule that refuses those two normal traits
 NORMAL_TRAIT_CHECK = b"can_leader_get_normal_trait_trigger"  # the trigger the rule calls
+MAIN_SPECIES = b"species = owner_main_species"  # as the game's own create_leader effects
 NORMAL_EMPIRE = b"Root.Owner = { is_country_type = default }"  # as the game's Strange Worlds
 
 
 def fix_under_blanket(layers: Layers) -> Made:
     """Copies of the story's first two events, in a file that sorts first. Its
     scientist picks leave out leaders the game won't give a normal trait, so the
-    traits its endings give stick. It starts only for normal empires."""
+    traits its endings give stick. It starts only for normal empires. The new
+    scientist it can create gets a species, and is offered only when there's
+    none to pick."""
     events: list[bytes] = []
     notes: list[str] = []
     for part in (_blanket_start, _blanket_picks):
         try:
-            event, note = part(layers)
+            event, said = part(layers)
         except FixError as why:
             notes.append(f"{why} Skipped.")
             continue
         events.append(event)
-        notes.append(note)
+        notes += said
     if not events:
         raise FixError(
-            "The story starts only for normal empires, and picks leaders who can take "
-            "its traits, now."
+            "The story starts only for normal empires, picks leaders who can take its "
+            "traits, and creates none without a species, now."
         )
     namespace = BLANKET_PICKS.rpartition(".")[0]
     text = f"namespace = {namespace}\n\n".encode() + _joined(events)
     return {_first_file(layers, "events", "under_blanket"): text}, notes
 
 
-def _blanket_start(layers: Layers) -> tuple[bytes, str]:
+def _blanket_start(layers: Layers) -> tuple[bytes, list[str]]:
     data, entry = _event_entry(layers, BLANKET_START)
     trigger = next((c for c in children(data, entry) if c.key == b"trigger" and c.block), None)
     if trigger is None:
@@ -1369,25 +1372,75 @@ def _blanket_start(layers: Layers) -> tuple[bytes, str]:
         raise FixError(f"{BLANKET_START} checks the empire's type now.")
     at = trigger.inside[0]
     body = _mended(data, entry, [(at, at, b"\n\t\t" + NORMAL_EMPIRE)])
-    return _copy(layers, data, entry, body), f"{BLANKET_START}: starts only for normal empires"
+    return _copy(layers, data, entry, body), [f"{BLANKET_START}: starts only for normal empires"]
 
 
-def _blanket_picks(layers: Layers) -> tuple[bytes, str]:
+def _blanket_picks(layers: Layers) -> tuple[bytes, list[str]]:
+    """The scientist picks and the new scientist are mended each on its own, so
+    one still is once the other's cause is gone."""
+    data, entry = _event_entry(layers, BLANKET_PICKS)
+    edits: list[tuple[int, int, bytes]] = []
+    notes: list[str] = []
+    skipped: list[str] = []
+    for part in (_blanket_pick_edits, _blanket_new_leader_edits):
+        try:
+            made, note = part(layers, data, entry)
+        except FixError as why:
+            skipped.append(str(why))
+            continue
+        edits += made
+        notes.append(note)
+    if not edits:
+        raise FixError(" ".join(skipped))
+    notes += [f"{why} Skipped." for why in skipped]
+    return _copy(layers, data, entry, _mended(data, entry, edits)), notes
+
+
+def _blanket_pick_edits(
+    layers: Layers, data: bytes, entry: Entry
+) -> tuple[list[tuple[int, int, bytes]], str]:
     """Each block that picks a scientist gets the game's check beside it."""
     _check_normal_trait_rule(layers)
-    data, entry = _event_entry(layers, BLANKET_PICKS)
     immediate = next((c for c in children(data, entry) if c.key == b"immediate" and c.block), None)
     if immediate is None:
         raise FixError(f"{BLANKET_PICKS} has no immediate block now.")
     edits = _normal_trait_edits(data, _blocks(data, immediate), "scientist")
     if not edits:
         raise FixError(f"{BLANKET_PICKS} picks only leaders who can take normal traits now.")
-    body = _mended(data, entry, edits)
-    note = (
+    return edits, (
         f"{BLANKET_PICKS}: {len(edits)} scientist picks leave out an autocracy's ruler "
         f"and heir, who can't take normal traits ({NORMAL_TRAIT})"
     )
-    return _copy(layers, data, entry, body), note
+
+
+def _blanket_new_leader_edits(
+    _layers: Layers, data: bytes, entry: Entry
+) -> tuple[list[tuple[int, int, bytes]], str]:
+    """The option that creates a scientist gives them the empire's main species:
+    without one the game creates nobody. The option is for an empire with no
+    scientist picked, but its trigger passes while any leader wasn't picked."""
+    for option in children(data, entry):
+        if option.key != b"option" or not option.block:
+            continue
+        blocks = _blocks(data, option)
+        new = next((b for b in blocks if b.key == b"create_leader"), None)
+        if new is None or any(c.key == b"species" for c in children(data, new)):
+            continue
+        at = new.inside[0]
+        edits = [(at, at, b" " + MAIN_SPECIES)]
+        note = f"{BLANKET_PICKS}: the new scientist gets the empire's main species"
+        for owned in (b for b in blocks if b.key == b"any_owned_leader"):
+            inner = children(data, owned)
+            if len(inner) == 1 and inner[0].key == b"NOR" and inner[0].block:
+                nor = inner[0]
+                edits += [
+                    (owned.start, owned.start, b"NOT = { "),
+                    (nor.start, nor.start + len(b"NOR"), b"OR"),
+                    (owned.end, owned.end, b" }"),
+                ]
+                note += ", and is offered only when no scientist was picked"
+        return edits, note
+    raise FixError(f"{BLANKET_PICKS} creates no leader without a species now.")
 
 
 def _check_normal_trait_rule(layers: Layers) -> None:
@@ -3533,7 +3586,8 @@ FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = 
         26,
         (
             "More Events Mod's Under the Blanket story gives its leader their trait: it no "
-            "longer picks an autocracy's ruler or heir, and Fallen Empires don't start it"
+            "longer picks an autocracy's ruler or heir, and Fallen Empires don't start it. The new "
+            "scientist it can bring in has a species, so the game creates them"
         ),
         fix_under_blanket,
         (MORE_EVENTS,),

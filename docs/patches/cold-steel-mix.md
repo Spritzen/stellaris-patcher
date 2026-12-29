@@ -134,7 +134,7 @@ next upload
   they cover. **Update both when the game updates or the number of fixes
   changes**, then paste the whole file into the collection's description with
   Edit. A collection has no change notes. The number of fixes is the length
-  of `FIXES`: 36 for the 20 December, 12:02 upload.
+  of `FIXES`: 36 for the 29 December, 21:53 upload.
 - Write the upload's patch notes as in [patch-notes.md](../patch-notes.md),
   and record the upload in
   [cold-steel-mix-patch-notes.md](cold-steel-mix-patch-notes.md) once it's done.
@@ -157,10 +157,8 @@ written by hand, one line per problem.
 - Drop it once the mod fixes it. The [update check](../update-check.md) shows
   when one of these mods changes.
 - Not listed, as too small to matter
-  ([decision 41](../decisions.md)): More Events Mod's Lost Emperor story
-  sometimes can't place its system
-  ([pre-upload report](../reports/cold-steel-mix/2026-10/2026-10-07-pre-upload.md#what-to-do-next),
-  item 20), and Dark UI has no dark versions of 4.5.2's new icons.
+  ([decision 41](../decisions.md)): Dark UI has no dark versions of 4.5.2's
+  new icons.
   System Scale's Infernal and Inquisitor ring worlds name 6 textures each
   for their third construction stage that nothing has, so those parts
   have none while one is built
@@ -186,7 +184,7 @@ written by hand, one line per problem.
 | Two `localisation/german/planetarydiversity_…` files | Planetary Diversity's whole files, with one line mended in each |
 | `localisation/german/planetarydiversity_aw_tree_of_life_l_german.yml` | Planetary Diversity - Ascension Worlds' whole file, with one line mended |
 | `localisation/german/planetarydiversity_more_arcologies_l_german.yml` | Planetary Diversity - More Arcologies' whole file, with one line taken out |
-| `events/!!_stellaris_patcher_cold_steel_mix_under_blanket.txt` | Two of More Events Mod's events, with 15 lines added |
+| `events/!!_stellaris_patcher_cold_steel_mix_under_blanket.txt` | Two of More Events Mod's events, with 15 lines added and one option mended |
 | `common/traits/!!_stellaris_patcher_cold_steel_mix_trait_categories.txt` and its `zz_` twin | 13 traits from Planetary Diversity, Ascension Worlds and More Events Mod, with one word changed in each |
 | `common/traits/!!_stellaris_patcher_cold_steel_mix_aquatic.txt` and its `zz_` twin | Planetary Diversity's Aquatic trait, with the game's AI weight |
 | `common/megastructures/zzzz_stellaris_patcher_cold_steel_mix_hyper_relay.txt` | shrimpAI's Hyper Relay, with the game's waystation clause added |
@@ -230,7 +228,7 @@ authors' permission, or fixes 1, 3, 5, 11, 12, 16, 18, 19, 25–34, 36–38, 40�
 | 18 | Planetary Diversity's, Ascension Worlds' and More Events Mod's traits file their resources under `planet_pops`, which 4.5.2 keeps for a species' archetype. An `_add` modifier on `planet_pops` applies once per resource table, so Unemployment Benefits and the Shroud-Warped leader's psionic unity count once per trait | A copy of each trait in use with `category = planet_pops`, in one `!!_` file and again in a `zz_` file ([decision 71](../decisions.md)), with the game's `planet_pops_traits` instead. 13 today: 5 from Planetary Diversity (among them Organic, Lithoid, Mechanical and Machine Unit), 5 from Ascension Worlds and 3 from More Events Mod. A trait fix 19 or 27 copies is left to it ([decision 43](../decisions.md)) |
 | 19 | Planetary Diversity's and Ascension Worlds' Lithoid Budding lack 4.5.2's `divide_over_pop_groups = no` on the Massive Crater bonus. Ascension Worlds' terraforming rule lacks the game's checks for a consecrated world and a Knights detox in progress | A copy of the trait in use, with the game's line added, in a `!!_` file and a `zz_` file ([decision 71](../decisions.md)). Both mods ship a whole `04_species_traits.txt`, and Ascension Worlds' replaces Planetary Diversity's, so the copy is from whichever is on ([decision 37](../decisions.md)). Only Ascension Worlds has the rule: a copy of it, with the two checks added, in a `zz_` file: game rules go to the last file by name. The legendary leader check Ascension Worlds comments out on purpose stays out ([decision 32](../decisions.md)) |
 | 25 | Lines in Planetary Diversity's, Ascension Worlds' and More Arcologies' translations the game can't read: a quote missing or stray, text with no key, or text pasted in after its own key. Today one line in each of four German files: two of Planetary Diversity's, one of Ascension Worlds' and one of More Arcologies' | Each broken file whole, at its own path, with the lines mended. The keyless line takes the key the mod's English file has in its place, or is taken out if the file has that key elsewhere ([decision 39](../decisions.md)). A file whose line no rule mends is skipped |
-| 26 | More Events Mod's Under the Blanket story picks its scientist with no check that the game lets them take a normal trait, so an autocracy's ruler or heir loses the trait its ending gives: Substance Abuser, Archaeologist or Adaptable. It also starts for Fallen Empires, on the worlds they own from the start | Copies of `mem_under_blanket.1` and `.2`, in an `events/` file whose name starts `!!_`. Each of `.2`'s 14 scientist picks gets the game's `can_leader_get_normal_trait_trigger`, the trigger its rule calls. `.1` starts only for `is_country_type = default`, as the game's Strange Worlds colony events do ([decision 40](../decisions.md)) |
+| 26 | More Events Mod's Under the Blanket story picks its scientist with no check that the game lets them take a normal trait, so an autocracy's ruler or heir loses the trait its ending gives: Substance Abuser, Archaeologist or Adaptable. It also starts for Fallen Empires, on the worlds they own from the start. One option creates a new scientist without a species, so the game creates nobody, and it's offered while any leader wasn't picked | Copies of `mem_under_blanket.1` and `.2`, in an `events/` file whose name starts `!!_`. Each of `.2`'s 14 scientist picks gets the game's `can_leader_get_normal_trait_trigger`, the trigger its rule calls. `.1` starts only for `is_country_type = default`, as the game's Strange Worlds colony events do. The new scientist gets `species = owner_main_species`, and the option is offered only when no scientist was picked ([decision 40](../decisions.md)) |
 | 27 | Planetary Diversity's copy of the Aquatic trait predates 4.5.2, so the AI doesn't value it for species with Wet Climate Mods (`trait_cyborg_climate_adjustment_wet`), as the game's AI now does | A copy of Planetary Diversity's trait, in a `!!_` file and a `zz_` file ([decision 71](../decisions.md)), with the game's `ai_weight` in place of its own. Planetary Diversity's planet classes and checks stay. Only while its weight differs from the game's by that trait alone ([decision 42](../decisions.md)) |
 | 28 | Smarter Hyper Relays (shrimpAI) replaces the game's Hyper Relay with a copy from before 4.5.2. Its surveyed-system check lacks the game's clause for a system with your own waystation, so a Nomadic empire can't build one at its waystation until it has surveyed every planet there | A copy of shrimpAI's Hyper Relay, in a `zzzz_` file: megastructures go to the last file by name. Each custom tooltip in its `possible` gets the game's clauses it lacks, matched by fail text. Today that's the one waystation clause. It also gets the game's 4.6 `station_modifier` and `triggered_station_modifier`, its Ideological Push, after the block before them in the game's, if it lacks them: shrimpAI 2.0.12 has both. shrimpAI's own changes, such as its wild space clauses and its AI weight, stay ([decisions 45](../decisions.md) and [68](../decisions.md)) |
 | 29 | Starbase Extended 3.0's Asteroid Mining checks for a `mining_manager` building, and its Space Foundry and Space Factory for `assembly_line_manufacturing`. Nothing defines either, so their bonuses never apply, and the game logs 5 errors each run | Copies of the three modules, in a `zz_` file: starbase modules go to the last file by name. Each check names Starbase Extended's own building of that kind: Mining Experts, which needs Asteroid Mining, and Chain Manufacturing, which boosts alloys and consumer goods ([decision 46](../decisions.md)). A name that's defined later is left alone |
@@ -339,6 +337,9 @@ These weren't seen in game yet:
   (fix 26). The log has no `rules_leader_cannot_get_normal_trait` for
   `mem_under_blanket.txt`, and two duplicate event notices name More Events
   Mod's file, for `mem_under_blanket.1` and `.2`, as for fixes 11 and 12.
+  The log has no `species: 'none' is invalid` for the patch's
+  `…_under_blanket.txt`, and the option for a new scientist shows only when
+  the empire has none to send.
 - In a Megacorp with Unemployment Benefits, an unemployed pop's upkeep is 2
   consumer goods, not 2 per species trait (fix 18). Since 4.6 the log has
   a duplicate notice for each copied trait, naming the copy read last, but
