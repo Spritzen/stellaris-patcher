@@ -16,6 +16,22 @@ them.
   again with Steam's Edit.
 - The history starts at the 4.5.2 update. Earlier uploads weren't copied.
 
+## 29 December 2026, 21:53
+
+Built from `4f30813`, with the change to fix 26 after the thirty years
+report, which wasn't merged yet: the new scientist's species, and when the
+option is offered. The patch has 69 files.
+
+```text
+2026.12.29
+
+Checked with Stellar AI 0.21.9. One fix improved: More Events Mod's Under the Blanket story.
+
+More Events Mod
+In Under the Blanket, the option to send a new scientist now gives that scientist your empire's main species. Without a species, the game refused to create them.
+That option now appears only when you have no suitable scientist of your own to send. Before, it was nearly always offered.
+```
+
 ## 20 December 2026, 12:02
 
 Built from `6fe4803`, with the changes after the Real Space 4.0.13 update
