@@ -10,9 +10,17 @@ done.
 | `make format` | Fixes formatting and the lint issues ruff can fix itself |
 | `make test` | Runs the tests |
 | `make docs` | Checks that every link in the docs points at a real file and heading |
+| `make check-install` | Checks the patch's fixes against the installed game and mods. Not part of `make check` |
 
 GitHub runs `make check` too, on every pull request and every push to `main`
 ([check.yml](../.github/workflows/check.yml), [decision 36](decisions.md)).
+
+**`make check` tests the code. `make check-install` tests the code against
+what Steam last installed**, so a mod update can fail it with no change here
+([decision 80](decisions.md)). Then an update has ended a fix or broken it:
+[drop it or mend it](patches/cold-steel-mix.md#drop-a-fix), once the user
+agrees. Run it after adding or changing a fix, before a build, and after an
+update.
 
 To build a patch mod, see [patches/cold-steel-mix.md](patches/cold-steel-mix.md). After
 a game or mod update, see [update-check.md](update-check.md).
@@ -162,7 +170,10 @@ folders on the host first, since a missing one stops the container starting.
 - `test_records_read_cold_steels_real_files` reads Cold Steel's real data
   files with our records, and fails when they hold something new
   ([decision 13](decisions.md)). It's skipped when there's no Cold Steel data.
-- Tests marked `real_install` read the real install and must never write to it.
+- Tests marked `real_install` or `check_install` read this machine's own files
+  and must never write to them. `check_install` tests run only with
+  `make check-install`, and skip themselves when the game or the playset isn't
+  there.
 
 ## Type checking
 

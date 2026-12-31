@@ -29,6 +29,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The real-install tests skip themselves: there's no Stellaris or Cold Steel here.
+      # The test that reads Cold Steel's real files skips itself: there are none here.
       - name: make check
         run: make check

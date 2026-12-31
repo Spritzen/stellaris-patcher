@@ -2364,8 +2364,9 @@ def test_own_keys_include_the_workshop_copy_once_uploaded(
 # The real playset
 
 
-@pytest.mark.real_install
+@pytest.mark.check_install
 def test_every_fix_with_a_mod_in_the_real_cold_steel_mix_applies() -> None:
+    """If this fails, an update ended a fix or broke it. The message says which."""
     try:
         game = find_game(DEFAULT_STEAM_DIRS)
     except GameNotFound:
@@ -2377,7 +2378,8 @@ def test_every_fix_with_a_mod_in_the_real_cold_steel_mix_applies() -> None:
     layers = Layers.for_playset(found[0], game, skip=cold_steel_mix.own_keys(game))
     outcomes = cold_steel_mix.plan(layers)
     gone = "The playset has none of its mods now"
-    assert [o.left_out for o in outcomes if o.left_out and not o.left_out.startswith(gone)] == []
+    out = [(o.number, o.left_out) for o in outcomes if o.left_out]
+    assert [f"Fix {n}: {why}" for n, why in out if not why.startswith(gone)] == []
     files = {p: d for o in outcomes for p, d in o.files.items()}
     assert check_files(files) == []
     order = [layer.key for layer in layers.layers]

@@ -68,7 +68,8 @@ PYTHONPATH=src python3 -m stellaris_patcher check-update --accept <folder>  # 8.
 
 6. **Propose the fixes and wait for the user.** Once agreed, add them as in
    [cold-steel-mix.md](patches/cold-steel-mix.md), with tests. `make check`
-   must pass.
+   must pass, and so must `make check-install`, once the fixes the update
+   ended are dropped and the ones it broke are mended.
 
 7. **Rebuild.** Run `cold-steel-mix --write`, then rebuild the playset in
    Cold Steel. Don't ask whether the game and the launcher are closed: they
