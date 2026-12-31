@@ -19,7 +19,7 @@ format:         ## Fix formatting and safe lint issues
 test:           ## Run the tests
 	$(PY) -m pytest
 
-check-install:  ## Check the fixes against the installed game and mods
+check-install:  ## Check the fixes and merge rules against the installed game and mods
 	$(PY) -m pytest -m check_install
 
 docs:           ## Check that every link in the docs resolves
