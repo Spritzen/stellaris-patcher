@@ -14,11 +14,11 @@ writes these files, using the records in
 
 | File | We | What's in it |
 |---|---|---|
-| `~/.local/share/cold-steel/playsets.json` | read, write | Every playset: its mods in load order (`workshop:<id>` or `local:<file>.mod`), disabled DLC, pinned copies. `active` is the one Play uses |
+| `~/.local/share/cold-steel/playsets.json` | read, write | Every playset: its mods in load order (`workshop:<id>`, or `local:` and the `.mod` file's name without `.mod`), disabled DLC, pinned copies. `active` is the one Play uses |
 | `~/.local/share/cold-steel/resolutions/<playset id>.json` | read, write | The playset's conflict choices, ignore rules, and `built`: which choices the patch mod was made from |
 | `~/.local/share/cold-steel/patches/<playset id>/` | read | The patch mod Cold Steel made from those choices. Linked into the game as `mod/cold_steel_patch_<playset id>`. It must stay last in the playset |
 | `~/.local/share/cold-steel/builds/<playset id>.json` | read | A build's record: which mod each file in the built playset came from. Use it to trace an `error.log` entry to its mod |
-| `~/.config/cold-steel/settings.json` | read | A Steam folder or game data folder set by hand |
+| `~/.config/cold-steel/settings.json` | read | A Steam folder or game data folder set by hand. `load_settings()` reads it, but the build and the update check don't use it: they look only in the usual Steam folders |
 
 The user plays the **built** playset, a single mod named
 `Cold Steel build: <playset>`. A change to a playset, or a new patch mod

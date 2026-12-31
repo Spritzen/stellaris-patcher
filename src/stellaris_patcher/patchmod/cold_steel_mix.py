@@ -1,5 +1,5 @@
-"""The Cold Steel Mix patch. What each fix does, and the report it comes from,
-is in docs/patches/cold-steel-mix.md.
+"""The Cold Steel Mix patch. What each fix does is in
+docs/patches/cold-steel-mix.md.
 
     outcomes = plan(layers)        # one per fix: its files, or why it was left out
 
@@ -59,7 +59,7 @@ class FixError(Exception):
 
 @dataclass(frozen=True)
 class Outcome:
-    number: int  # its number in the report that proposed it
+    number: int  # its number in the patch doc's table, never used again
     title: str
     files: dict[str, bytes] = field(default_factory=dict)
     notes: tuple[str, ...] = ()  # what it did, or parts it skipped
@@ -3498,8 +3498,8 @@ FIX_GROUPS: tuple[tuple[str, tuple[int, ...]], ...] = (
 NEEDS: dict[int, tuple[str, ...]] = {30: (UI_OVERHAUL,)}
 
 
-# Each fix: its row in the report, what it does for the player (shown on the Workshop
-# page), how it's made, and the mods it patches.
+# Each fix: its number in the patch doc's table, what it does for the player (shown on
+# the Workshop page), how it's made, and the mods it patches.
 FIXES: tuple[tuple[int, str, Callable[[Layers], Made], tuple[str, ...]], ...] = (
     (
         1,

@@ -16,7 +16,7 @@ RESOLUTIONS_VERSION = 1
 
 
 class PlaysetEntry(msgspec.Struct, frozen=True):
-    key: str  # Cold Steel's mod key: "workshop:<id>" or "local:<name of the .mod file>"
+    key: str  # Cold Steel's mod key: "workshop:<id>" or "local:<.mod file's name, no .mod>"
     enabled: bool = True
     name: str = ""  # kept so a mod that's gone from disk still shows its name
 
