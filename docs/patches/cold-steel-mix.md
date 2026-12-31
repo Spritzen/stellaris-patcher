@@ -88,7 +88,7 @@ the copies it lists as new.
    author's file. Mark the fix **Done** in the report it came from.
 4. Add a row to [decisions.md](../decisions.md) for any choice the fix makes.
 5. `make check` and `make check-install`, which runs every fix on the
-   installed mods. Then [build it](#build-it).
+   installed mods. Then suggest `/build-patch`, which [builds it](#build-it).
 
 ## Drop a fix
 
@@ -104,8 +104,8 @@ its cause for good. Its number isn't used again.
    [Check in game](#check-in-game), and its number out of the lists there.
 4. Record the drop in its decision's "Changed" column, and bring the
    "Decided" column up to date.
-5. `make check`, then [build it](#build-it). The next upload's notes say
-   it's gone.
+5. `make check`. Then suggest `/build-patch`, which [builds it](#build-it).
+   The next upload's notes say it's gone.
 
 ## Uploading it to the Workshop
 

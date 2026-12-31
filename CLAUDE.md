@@ -51,6 +51,27 @@ rules that are easy to miss. The steps stay in the doc
    [docs/README.md](docs/README.md#how-we-write-docs).
 6. **`make check` passes before a change is done.**
 
+## What comes next
+
+**End each task with one next step, taken from this table**
+([decision 81](docs/decisions.md)). It's the README's
+[loop](README.md#work-with-claude-code). Mention uncommitted work in one line
+at most, unless `/commit` is the next step.
+
+| Just finished | Suggest |
+|---|---|
+| `/game-report` or `/update-check`, with fixes proposed | `/add-fix`, naming the fixes |
+| Either one, with no fix needed | `/commit`, then rebuild in Cold Steel if its build is out of date, then play |
+| `/add-fix` | `/build-patch` |
+| `/build-patch` | `/commit`, then rebuild in Cold Steel |
+| `/commit`, with patch changes not yet uploaded | Play, or `/patch-notes` if the user wants to upload |
+| `/commit`, with nothing to upload | Play |
+| `/patch-notes` | Upload, then tell Claude Steam's time |
+| Upload recorded | `/commit` |
+| `/doc-pass` | `/commit` |
+
+Before "play", say so if Cold Steel still has to rebuild the playset.
+
 ## Environment
 
 Arch Linux dev container ([.devcontainer/](.devcontainer/)). Host paths are
