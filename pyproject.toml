@@ -32,5 +32,10 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers"
-markers = ["real_install: reads (never writes) the Stellaris install on this machine"]
+# check_install tests depend on what Steam last installed, not on the code (decision 80).
+# `make check-install` runs them: its own -m replaces this one.
+addopts = "-ra --strict-markers -m 'not check_install'"
+markers = [
+    "real_install: reads (never writes) this machine's own files",
+    "check_install: reads the installed game and mods, for `make check-install` only",
+]

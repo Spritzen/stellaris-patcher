@@ -44,6 +44,10 @@ as a renamed file. The line gives the error and where in the code it came
 from. The other fixes are still written, and the command ends with an error.
 Mend the fix, then build again.
 
+**`make check-install` fails if any fix is left out or broken** while its mods
+are on. Run it before a build. A failure doesn't stop the build: it means an
+update has ended a fix, or changed what it relies on.
+
 ## Switching a mod off
 
 **Planetary Diversity - Planet View is switched off**, as its planet view
@@ -83,7 +87,8 @@ the copies it lists as new.
    [Whose work](#uploading-it-to-the-workshop) table if it ships another
    author's file. Mark the fix **Done** in the report it came from.
 4. Add a row to [decisions.md](../decisions.md) for any choice the fix makes.
-5. `make check`, then [build it](#build-it).
+5. `make check` and `make check-install`, which runs every fix on the
+   installed mods. Then [build it](#build-it).
 
 ## Drop a fix
 

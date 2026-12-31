@@ -13,4 +13,5 @@ out.
   wasn't agreed yet, ask first.
 - Read [patch-rules.md](../../../docs/reference/patch-rules.md) before
   choosing how the fix's file wins.
-- `make check` must pass. Then offer to rebuild with the `build-patch` skill.
+- `make check` and `make check-install` must pass. Then offer to rebuild with
+  the `build-patch` skill.

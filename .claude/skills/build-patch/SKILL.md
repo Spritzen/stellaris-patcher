@@ -6,6 +6,8 @@ description: Build the Cold Steel Mix patch mod and link it into the game, optio
 Follow [Build it](../../../docs/patches/cold-steel-mix.md#build-it) in
 docs/patches/cold-steel-mix.md.
 
+- Run `make check-install` beside the dry run. It fails when an update has
+  ended or broken a fix. Say so, but still build.
 - Run it without `--write` first, and show the user which fixes are written
   and which are left out, with the reasons.
 - A `BROKEN` fix failed on something it doesn't expect. The others are still
