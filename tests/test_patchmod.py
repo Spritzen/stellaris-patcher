@@ -333,6 +333,39 @@ def test_fix_6_is_left_out_once_the_old_name_is_defined(game: Game) -> None:
         cold_steel_mix.fix_pd_trigger(layers)
 
 
+# Planning
+
+
+def test_a_fix_whose_file_is_gone_is_left_out(game: Game) -> None:
+    sbx = cold_steel_mix.STARBASE_EXTENDED
+    layers = _layers(game, {sbx: {"common/ship_sizes/renamed.txt": "a = { }\n"}})
+    with pytest.raises(
+        FixError, match=r"Nothing has common/ship_sizes/nsc_starbases\.txt any more"
+    ):
+        cold_steel_mix.fix_nsc_variables(layers)
+
+
+def test_a_fix_that_fails_unexpectedly_is_broken_and_the_others_are_still_made(
+    game: Game, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pd = cold_steel_mix.PLANETARY_DIVERSITY
+
+    def fails(layers: Layers) -> cold_steel_mix.Made:
+        layers.winner("common/gone.txt")
+        raise AssertionError("winner() should have failed")
+
+    monkeypatch.setattr(
+        cold_steel_mix,
+        "FIXES",
+        ((3, "Three", fails, (pd,)), (6, "Six", cold_steel_mix.fix_pd_trigger, (pd,))),
+    )
+    broken, made = cold_steel_mix.plan(_layers(game, {pd: {PD_TRIGGERS: PD_TRIGGER}}))
+    assert broken.broken and not broken.files
+    assert broken.left_out.startswith("LayerError: No mod in the playset, nor the game, has")
+    assert "(layers.py:" in broken.left_out
+    assert not made.broken and not made.left_out and made.files
+
+
 # Writing
 
 

@@ -39,6 +39,11 @@ an update changes a fix's cause, that fix is left out and the reason printed.
 The other fixes are still written. A fix is left out too when none of the mods
 it patches is switched on in the playset.
 
+**`BROKEN` means the fix itself failed**, on something it doesn't expect, such
+as a renamed file. The line gives the error and where in the code it came
+from. The other fixes are still written, and the command ends with an error.
+Mend the fix, then build again.
+
 ## Switching a mod off
 
 **Planetary Diversity - Planet View is switched off**, as its planet view

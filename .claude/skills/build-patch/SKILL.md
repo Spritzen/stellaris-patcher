@@ -8,6 +8,8 @@ docs/patches/cold-steel-mix.md.
 
 - Run it without `--write` first, and show the user which fixes are written
   and which are left out, with the reasons.
+- A `BROKEN` fix failed on something it doesn't expect. The others are still
+  written. Tell the user which one and why, and offer to mend it.
 - Don't ask whether the game and the launcher are closed. They always are
   when the user asks for a build: run `--write` straight after the dry run
   ([decision 65](../../../docs/decisions.md)).
