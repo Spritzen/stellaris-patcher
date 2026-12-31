@@ -132,18 +132,21 @@ def _cold_steel_mix(write: bool, add: bool, closed: bool) -> int:
     files: dict[str, bytes] = {}
     outcomes = cold_steel_mix.plan(layers)
     for outcome in outcomes:
-        mark = "left out" if outcome.left_out else "ok"
+        mark = "BROKEN" if outcome.broken else "left out" if outcome.left_out else "ok"
         print(f"{outcome.number}. {outcome.title}: {mark}")
         for line in (outcome.left_out, *outcome.notes):
             if line:
                 print(f"     {line}")
         files.update(outcome.files)
+    broken = [str(o.number) for o in outcomes if o.broken]
+    if broken:
+        print(f"\nBroken, and left out: fix {', '.join(broken)}. The code needs mending.")
     if problems := check_files(files):
         print("\nNot written. These files wouldn't load:", *problems, sep="\n  ")
         return 1
     if not write:
         print(f"\n{len(files)} files. Nothing written: pass --write.")
-        return 0
+        return 1 if broken else 0
 
     if processes.running(processes.GAME | processes.LAUNCHER):
         print("\nClose the game and the Paradox launcher, then try again.")
@@ -181,7 +184,7 @@ def _cold_steel_mix(write: bool, add: bool, closed: bool) -> int:
                 return 1
             print(f"Added to {playset.name}. Backup: {shown(backup) if backup else 'none'}.")
         print(f"In Cold Steel, rebuild {playset.name} so the build includes it.")
-    return 0
+    return 1 if broken else 0
 
 
 if __name__ == "__main__":

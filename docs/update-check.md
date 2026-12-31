@@ -29,7 +29,7 @@ PYTHONPATH=src python3 -m stellaris_patcher check-update --accept  # 8. once rev
    | Section | What to do |
    |---|---|
    | Game and mods | What updated. A mod updated after the game may already carry the update. **outdated** means its `supported_version` is older than the game's |
-   | The patch's fixes | A fix that's **left out** says why. Usually its cause is gone ([decision 14](decisions.md)). Check the reason, then propose dropping the fix or changing it |
+   | The patch's fixes | A fix that's **left out** says why. Usually its cause is gone ([decision 14](decisions.md)). Check the reason, then propose dropping the fix or changing it. One that's **broken** failed on something it doesn't expect, such as a renamed file: find what changed, then propose mending it |
    | Mod copies of changed game files | A mod's copy at the same path replaces the game's whole file. A winning copy that "misses" lines, or is "the game's old file", undoes some of the update. Read both diffs, and match them to the notes |
    | Names the update removed that mods still use | Renamed triggers, effects and variables. The notes' Modding section usually gives the new name |
    | Variables nothing defines | **(new)** marks findings not reviewed at the last accept. Each is a value the game treats as missing |

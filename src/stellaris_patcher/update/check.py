@@ -355,7 +355,8 @@ def render(report: Report) -> str:
     """The report as Markdown: what to read first, then each finding."""
     base = report.base
     since = f"the baseline of {base.taken} (game {base.game_version})" if base else "no baseline"
-    left_out = [o for o in report.fixes if o.left_out]
+    left_out = [o for o in report.fixes if o.left_out and not o.broken]
+    broken = [o for o in report.fixes if o.broken]
     lost = [c for c in report.old_copies if c.wins and not c.verdict.startswith("has all")]
     new_undefined = [u for u in report.undefined if u.new]
     lines = [
@@ -367,6 +368,7 @@ def render(report: Report) -> str:
         + (" (by file time: no baseline to compare)" if report.by_file_time else ""),
         f"- **Mods changed:** {sum(1 for c in report.layers if c.key != GAME and c.changed)}",
         f"- **Fixes left out:** {len(left_out)} of {len(report.fixes)}",
+        f"- **Fixes broken:** {len(broken)}",
         f"- **Winning mod copies of changed game files that may undo the update:** {len(lost)}",
         f"- **Removed names still used by mods:** {len(report.removed)}"
         + ("" if base else " (needs a baseline)"),
@@ -396,10 +398,11 @@ def render(report: Report) -> str:
             f"{c.supported}{flag} | {_time(c.newest) if c.newest else ''} |"
         )
     lines += ["", "## The patch's fixes", ""]
-    lines += [
-        f"- {o.number}. {o.title}: " + (f"**left out**: {o.left_out}" if o.left_out else "ok")
-        for o in report.fixes
-    ]
+    for o in report.fixes:
+        mark = "**broken**" if o.broken else "**left out**"
+        lines.append(
+            f"- {o.number}. {o.title}: " + (f"{mark}: {o.left_out}" if o.left_out else "ok")
+        )
     lines += ["", "## Mod copies of changed game files", ""]
     if report.old_copies:
         lines += [

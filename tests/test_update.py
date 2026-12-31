@@ -8,6 +8,7 @@ import pytest
 from stellaris_patcher.coldsteel.records import Playset, PlaysetEntry
 from stellaris_patcher.paradox.game import Game
 from stellaris_patcher.paradox.workshop import manifest_path, update_times
+from stellaris_patcher.patchmod.cold_steel_mix import Outcome
 from stellaris_patcher.patchmod.layers import GAME, Layers
 from stellaris_patcher.update import check, notes, older, snapshot
 from stellaris_patcher.update.notes import Note, plain
@@ -85,6 +86,19 @@ def test_a_check_after_an_update_finds_the_old_copy_and_the_removed_name(game: G
     ]
     assert "+\tupkeep = 2" in report.diffs["common__buildings__00_buildings.txt__game.diff"]
     assert "| Building" not in check.render(report)
+
+
+def test_a_broken_fix_is_told_apart_from_one_left_out(game: Game) -> None:
+    layers = _layers(game, {GAME: dict(OLD_GAME)})
+    fixes = [
+        Outcome(1, "One", left_out="Its cause is gone."),
+        Outcome(2, "Two", left_out="KeyError: 'x' (a.py:1)", broken=True),
+        Outcome(3, "Three"),
+    ]
+    text = check.render(check.check(layers, game, None, fixes))
+    assert "- **Fixes left out:** 1 of 3\n- **Fixes broken:** 1\n" in text
+    assert "- 1. One: **left out**: Its cause is gone.\n" in text
+    assert "- 2. Two: **broken**: KeyError: 'x' (a.py:1)\n- 3. Three: ok\n" in text
 
 
 def test_a_mod_copy_with_the_updates_lines_is_told_apart(game: Game) -> None:

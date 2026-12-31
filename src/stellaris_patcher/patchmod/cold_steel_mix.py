@@ -7,13 +7,16 @@ Each fix is worked out from the files on disk every time (decision 14). Each
 first checks that its cause is still there, and is left out with a reason when
 an update has changed it. A fix that copies a file only does so when that file
 still comes from the mod or game it expects, so it can't undo another mod's
-newer copy.
+newer copy. A fix that fails any other way is broken: it's reported, and the
+other fixes are still made.
 """
 
 import math
 import re
+import traceback
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from stellaris_patcher.paradox.game import Game
 from stellaris_patcher.paradox.localisation import keys, language
@@ -61,6 +64,7 @@ class Outcome:
     files: dict[str, bytes] = field(default_factory=dict)
     notes: tuple[str, ...] = ()  # what it did, or parts it skipped
     left_out: str = ""  # why nothing was written, if so
+    broken: bool = False  # left out by an error in the fix, not because its cause is gone
     mods: tuple[str, ...] = ()  # the mods it patches, and once written those it NEEDS
 
 
@@ -82,7 +86,9 @@ def own_keys(game: Game) -> list[str]:
 
 def plan(layers: Layers) -> list[Outcome]:
     """A fix whose mods are all out of the playset is left out without looking:
-    its cause went with them, and its files may be gone."""
+    its cause went with them, and its files may be gone. One that fails with
+    anything but FixError met something it doesn't expect, such as a renamed
+    file. It's marked broken, and doesn't stop the others."""
     present = {layer.key for layer in layers.layers}
     outcomes: list[Outcome] = []
     for number, title, make, mods in FIXES:
@@ -97,9 +103,19 @@ def plan(layers: Layers) -> list[Outcome]:
         except FixError as why:
             outcomes.append(Outcome(number, title, left_out=str(why), mods=mods))
             continue
+        except Exception as error:
+            why_broken = _where(error)
+            outcomes.append(Outcome(number, title, left_out=why_broken, broken=True, mods=mods))
+            continue
         needs = mods + NEEDS.get(number, ())
         outcomes.append(Outcome(number, title, files, tuple(notes), mods=needs))
     return outcomes
+
+
+def _where(error: Exception) -> str:
+    """An unexpected error in one line, with the line of code that raised it."""
+    last = traceback.extract_tb(error.__traceback__)[-1]
+    return f"{type(error).__name__}: {error} ({Path(last.filename).name}:{last.lineno})"
 
 
 def initializer_clashes(layers: Layers, files: dict[str, bytes]) -> list[str]:
@@ -159,7 +175,10 @@ def workshop_description(outcomes: list[Outcome], names: dict[str, str], version
 
 
 def _expect_winner(layers: Layers, path: str, layer: str, who: str) -> None:
-    winner = layers.winner(path)
+    try:
+        winner = layers.winner(path)
+    except LayerError as gone:
+        raise FixError(f"Nothing has {path} any more. Check it again.") from gone
     if winner != layer:
         raise FixError(f"{path} now comes from {winner}, not {who}. Check it again.")
 
