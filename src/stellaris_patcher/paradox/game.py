@@ -13,7 +13,7 @@ from stellaris_patcher.paradox.vdf import VdfError, VdfValue, parse_vdf
 
 STELLARIS_APP_ID = "281990"
 
-# The normal (not Flatpak or Snap) Steam install. Others are set by hand.
+# The normal (not Flatpak or Snap) Steam install. Add any other folder here.
 DEFAULT_STEAM_DIRS = (Path("~/.local/share/Steam"), Path("~/.steam/steam"))
 
 

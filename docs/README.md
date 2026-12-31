@@ -8,7 +8,7 @@
 | [reference/stellaris-files.md](reference/stellaris-files.md) | Where Stellaris, Steam and the launcher keep things, and what's inside |
 | [reference/patch-rules.md](reference/patch-rules.md) | How a patch file wins over other mods' files, and lessons from the reports |
 | [reference/cold-steel-data.md](reference/cold-steel-data.md) | Cold Steel's data files: which we read and write, and how writes are guarded |
-| [reports/](#reports) | Write-ups of real game runs: what went wrong and why |
+| [reports/](#reports) | Write-ups of game runs and update checks: what went wrong or changed, and why |
 | [patches/cold-steel-mix.md](patches/cold-steel-mix.md) | The Cold Steel Mix patch: how to build it, and what each fix does |
 | [update-check.md](update-check.md) | What to do after a game or mod update: the check, the report, and what it can't tell |
 | [game-report.md](game-report.md) | What to do after a game run: reading the error log, tracing entries to mods, and the report |
@@ -20,9 +20,9 @@ Don't create a folder until it has something in it.
 
 ## Reports
 
-Each report is one real game run: what the error log said, which mod caused
-it, and what to do. File them under `reports/<playset>/YYYY-MM/`, named
-`YYYY-MM-DD-<what>.md`.
+Each report is one game run or one update check: what the error log said or
+what changed, which mod it comes from, and what to do. File them under
+`reports/<playset>/YYYY-MM/`, named `YYYY-MM-DD-<what>.md`.
 
 ### Cold Steel Mix
 

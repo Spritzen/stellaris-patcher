@@ -349,7 +349,10 @@ These weren't seen in game yet:
   Mod's file, for `mem_under_blanket.1` and `.2`, as for fixes 11 and 12.
   The log has no `species: 'none' is invalid` for the patch's
   `…_under_blanket.txt`, and the option for a new scientist shows only when
-  the empire has none to send.
+  the empire has none to send. The patch's copy was **seen** running for an
+  AI empire in the
+  [thirty years](../reports/cold-steel-mix/2026-12/2026-12-29-thirty-years-stellar-ai-0.21.9.md#the-patchs-fixes)
+  run, before the new scientist's part was added.
 - In a Megacorp with Unemployment Benefits, an unemployed pop's upkeep is 2
   consumer goods, not 2 per species trait (fix 18). Since 4.6 the log has
   a duplicate notice for each copied trait, naming the copy read last, but

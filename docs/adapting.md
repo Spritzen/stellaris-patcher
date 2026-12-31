@@ -18,7 +18,8 @@ mods in this playset broke it exactly that way.
    ([layers.py](../src/stellaris_patcher/patchmod/layers.py)).
 2. **Run each fix.** A fix is a Python function. It looks at the layers,
    checks its problem is still there, and returns the files to ship. If the
-   problem is gone, it raises `FixError` with the reason.
+   problem is gone, it raises `FixError` with the reason. Any other error
+   marks the fix `BROKEN`. The other fixes are still built.
 3. **Check every file.** Each must load in game
    ([patch-rules.md](reference/patch-rules.md#before-writing)). One typo
    would break the file, so nothing is written if any file fails.
@@ -53,9 +54,9 @@ playset has that name.
 ### Without Cold Steel
 
 The build needs only a `Playset`: an ordered list of mod keys,
-`workshop:<id>` or `local:<.mod file name>`. You can make one from the
-Paradox launcher's `dlc_load.json`, which lists the mods the game loads, in
-order:
+`workshop:<id>`, or `local:` and the `.mod` file's name without `.mod`. You
+can make one from the Paradox launcher's `dlc_load.json`, which lists the
+mods the game loads, in order:
 
 ```python
 from pathlib import PurePosixPath
@@ -93,7 +94,7 @@ and empty the rest:
 
 | Keep | Change |
 |---|---|
-| `FixError`, `Outcome`, `Made`, `plan()`, `initializer_clashes()`, `patched_mods()`, `workshop_key()`, `own_keys()` | `NAME`: the mod's name in the launcher |
+| `FixError`, `Outcome`, `Made`, `plan()`, `_where()`, `initializer_clashes()`, `patched_mods()`, `workshop_key()`, `own_keys()` | `NAME`: the mod's name in the launcher |
 | `workshop_description()`, after editing its wording | `FOLDER`: its folder in `~/.local/share/stellaris-patcher/mods/` |
 | | `LINK` and `KEY`: its link in `mod/` and its playset key |
 | | `PLAYSET`: your playset's name |
@@ -102,8 +103,10 @@ and empty the rest:
 | | `FIXES`, `FIX_GROUPS`, `LEFT_TO_AUTHORS`, `NEEDS`: empty to start |
 
 Then point [\_\_main\_\_.py](../src/stellaris_patcher/__main__.py) at it. It
-names `cold_steel_mix` in `_playset()`, `_accept()`, `_check_update()` and
-`_cold_steel_mix()`. Rename the `cold-steel-mix` command to match.
+names `cold_steel_mix` in `main()`, `_playset()`, `_accept()`,
+`_check_update()` and `_cold_steel_mix()`. Rename the `cold-steel-mix`
+command to match. [check.py](../src/stellaris_patcher/update/check.py) and
+[test_update.py](../tests/test_update.py) import `Outcome` from it too.
 
 Copy [patch-icon.svg](../src/stellaris_patcher/data/patch-icon.svg) for your
 own thumbnail, and render it to a 512×512 `thumbnail.png`:

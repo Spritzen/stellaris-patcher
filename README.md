@@ -100,7 +100,8 @@ next step, from the table in [CLAUDE.md](CLAUDE.md#what-comes-next).
 1. **Close the game and the Paradox launcher, then type `/build-patch`.**
    Claude first shows what it would write. Each fix is `ok`, or `left out`
    with a reason. Left out usually means an update fixed the problem, or
-   that the fix's mod is switched off.
+   that the fix's mod is switched off. `BROKEN` means the fix itself failed:
+   the others are still written, and Claude offers to mend it.
 2. **Claude then writes the mod and links it into the game.** It doesn't
    ask whether the game is closed first
    ([decision 65](docs/decisions.md)).
@@ -152,8 +153,9 @@ that copies a mod's file ships their work. See
 
 ## Limits
 
-- **Linux and Steam only.** Flatpak and Snap Steam aren't found on their
-  own.
+- **Linux and Steam only.** Flatpak and Snap Steam aren't looked for. To use
+  one, add its folder to `DEFAULT_STEAM_DIRS` in
+  [game.py](src/stellaris_patcher/paradox/game.py).
 - **Fixes can't patch zipped mods.** The update check does read inside zips.
 - **English only.** Missing text is added in English
   ([decision 19](docs/decisions.md)).

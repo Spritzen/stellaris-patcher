@@ -5,7 +5,7 @@ done.
 
 | Command | Does |
 |---|---|
-| `make check` | Everything below except `format` |
+| `make check` | `lint`, `test` and `docs` |
 | `make lint` | ruff (lint and format check), then mypy |
 | `make format` | Fixes formatting and the lint issues ruff can fix itself |
 | `make test` | Runs the tests |
