@@ -3,6 +3,7 @@ The steps around it are in docs/update-check.md.
 
     report = check(layers, game, base, fixes, record, updated, kept_notes, patch)
     folder = write(report, out)                # check.md, diffs/ and notes/ to read
+    seen = load_seen(out)                      # what --accept takes as reviewed
 
 Every finding is a lead to read, not a verdict. It never writes a fix.
 """
@@ -14,11 +15,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import msgspec
+
 from stellaris_patcher.core.version import is_outdated
 from stellaris_patcher.paradox.game import Game
 from stellaris_patcher.paradox.script import scan
 from stellaris_patcher.patchmod.cold_steel_mix import Outcome
 from stellaris_patcher.patchmod.layers import GAME, Layers
+from stellaris_patcher.store.files import load_json, save_json
 from stellaris_patcher.update import snapshot
 from stellaris_patcher.update.notes import Note, is_release
 from stellaris_patcher.update.older import NoteUse, OlderCopy, diff_text, note_uses, older_copies
@@ -32,6 +36,7 @@ UPDATE_WINDOW = 3600.0  # seconds: game files this close to the program's time c
 # The patch's own files that Cold Steel's build leaves out, as for every mod. The
 # launcher writes the Workshop id into the descriptor at an upload.
 NOT_BUILT = ("descriptor.mod", "thumbnail.png")
+SEEN = "check.json"  # in a check's folder: what accepting it covers
 
 
 @dataclass(frozen=True)
@@ -68,6 +73,14 @@ class Use:
         return f"{self.name} {self.key} {self.path}"
 
 
+class Seen(msgspec.Struct, frozen=True):
+    """What a written check covers. Accepting it accepts this, and nothing that
+    changed or turned up later."""
+
+    layers: dict[str, str]  # layer key -> its stamp when the check was made
+    known: tuple[str, ...]  # every finding in it, by id
+
+
 @dataclass(frozen=True)
 class Report:
     game_now: str
@@ -84,6 +97,7 @@ class Report:
     older: list[OlderCopy] = field(default_factory=list)
     note_uses: list[NoteUse] = field(default_factory=list)
     notes: list[Note] = field(default_factory=list)  # the notes to read, newest first
+    stamps: dict[str, str] = field(default_factory=dict)  # each layer's, as it was checked
 
 
 def check(
@@ -132,6 +146,7 @@ def check(
         older=older,
         note_uses=note_uses(layers, now, updated, kept_notes, known),
         notes=to_read,
+        stamps={key: snapshot.stamp(found) for key, found in now.items()},
     )
 
 
@@ -421,7 +436,7 @@ def render(report: Report) -> str:
     else:
         lines.append("None.")
     lines += ["", "## Names the update removed that mods still use", ""]
-    lines += _uses(report.removed) if base else ["Needs a baseline: run with `--accept` first."]
+    lines += _uses(report.removed) if base else ["Needs a baseline: accept a check first."]
     lines += ["", "## Variables nothing defines", ""]
     lines += _uses(report.undefined, mark=True)
     lines += ["", "## Older mod copies", ""]
@@ -499,8 +514,8 @@ def _folders(paths: list[str]) -> list[str]:
 
 
 def write(report: Report, out: Path) -> Path:
-    """Writes check.md, the diffs, the notes and the changed game files' list
-    into `out`, and returns check.md's path."""
+    """Writes check.md, the diffs, the notes, the changed game files' list and
+    what the check covers into `out`, and returns check.md's path."""
     (out / "diffs").mkdir(parents=True, exist_ok=True)
     for name, text in report.diffs.items():
         (out / "diffs" / name).write_text(text, "utf-8")
@@ -513,4 +528,11 @@ def write(report: Report, out: Path) -> Path:
     )
     target = out / "check.md"
     target.write_text(render(report), "utf-8")
+    save_json(out / SEEN, Seen(report.stamps, tuple(reviewed(report))))
     return target
+
+
+def load_seen(folder: Path) -> Seen | None:
+    """What the check in `folder` covers. None if there's no check there, or it's
+    from before checks kept this."""
+    return load_json(folder / SEEN, Seen)

@@ -51,8 +51,9 @@ its mod, write a report and propose fixes. Add no fix until the user agrees**
 
    If the report read the update check's findings, as the
    [first 4.5.2 run](reports/cold-steel-mix/2026-10/2026-10-07-4.5.2-first-run.md)
-   did, run `check-update --accept` afterwards. The next check then skips
-   what was read ([decision 30](decisions.md)).
+   did, accept that check afterwards, with `check-update --accept <folder>`
+   ([step 8](update-check.md#the-steps)). The next check then skips what was
+   read ([decision 30](decisions.md)).
 
 Reports before 6 October name Cold Steel's error reader. Use ours: Cold
 Steel's source isn't mounted ([decision 27](decisions.md)).

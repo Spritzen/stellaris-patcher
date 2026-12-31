@@ -4,7 +4,7 @@ update can be compared with what came before (decision 26).
     base = load_baseline()                     # None before the first accept
     old = load_manifest(GAME, base.layers[GAME])
     texts = read_old(GAME, base.layers[GAME], {"common/defines/00_defines.txt"})
-    base = accept(layers, game, playset_name, known)
+    base = accept(layers, game, playset_name, known, stamps)   # raises ChangedError
 
 Kept in `~/.local/share/stellaris-patcher/snapshots/`. Each layer has a
 folder (`game`, `workshop_<id>`, `local_<name>`) holding `<stamp>.json`, a
@@ -38,6 +38,10 @@ from stellaris_patcher.store.files import load_json, save_json
 TEXT_SUFFIXES = (".txt", ".yml", ".gui", ".gfx", ".asset", ".csv", ".mod")
 LANGUAGE = "l_english"  # the only text kept (decision 26); others are tracked by time
 KEEP_BASELINES = 3  # older baselines, and archives only they use, are removed
+
+
+class ChangedError(Exception):
+    """The game or a mod changed since the check being accepted. Nothing was saved."""
 
 
 class File(msgspec.Struct, frozen=True, array_like=True):
@@ -118,14 +122,25 @@ def stamp(found: Manifest) -> str:
     return xxhash.xxh64_hexdigest(msgspec.msgpack.encode(listing))
 
 
-def accept(layers: Layers, game: Game, playset: str, known: Iterable[str]) -> Baseline:
+def accept(
+    layers: Layers,
+    game: Game,
+    playset: str,
+    known: Iterable[str],
+    read: dict[str, str] | None = None,
+) -> Baseline:
     """Saves every layer as it is now, and makes that the baseline. The old
-    baseline is kept beside it, and the oldest pruned."""
-    stamps: dict[str, str] = {}
+    baseline is kept beside it, and the oldest pruned.
+
+    `read` is each layer's stamp when the check was made. Raises ChangedError,
+    having saved nothing, if one differs now: what changed since was never read."""
+    now = {layer.key: manifest(layer, game) for layer in layers.layers}
+    stamps = {key: stamp(found) for key, found in now.items()}
+    if read is not None and read != stamps:
+        changed = [k for k in stamps | read if stamps.get(k) != read.get(k)]
+        raise ChangedError(", ".join(now[k].name if k in now else k for k in changed))
     for layer in layers.layers:
-        found = manifest(layer, game)
-        stamps[layer.key] = stamp(found)
-        _save(layer, found, stamps[layer.key])
+        _save(layer, now[layer.key], stamps[layer.key])
     taken = datetime.now().astimezone().isoformat(timespec="seconds")
     base = Baseline(taken, playset, game.version, stamps, tuple(sorted(set(known))))
     old = snapshots_dir() / "baseline.json"

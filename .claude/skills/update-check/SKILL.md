@@ -19,3 +19,6 @@ Rules from it that are easy to miss:
   older copy undoes a game fix without logging anything.
 - Read only findings marked new. Reviewed ones haven't changed since the
   last accept. Accept once the report is written, so they stay skipped.
+- Accept the folder of the check you read: `--accept <folder>`. If it's
+  refused, something updated since. Run the check again and read what's new,
+  rather than accepting the new folder unread.
