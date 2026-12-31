@@ -6,8 +6,8 @@ agrees** ([decision 25](decisions.md)). The check only reads. It needs no
 game run, and it's safe while the game is open.
 
 ```sh
-PYTHONPATH=src python3 -m stellaris_patcher check-update --notes   # 1. check
-PYTHONPATH=src python3 -m stellaris_patcher check-update --accept  # 8. once reviewed
+PYTHONPATH=src python3 -m stellaris_patcher check-update --notes            # 1. check
+PYTHONPATH=src python3 -m stellaris_patcher check-update --accept <folder>  # 8. once read
 ```
 
 ## The steps
@@ -23,6 +23,7 @@ PYTHONPATH=src python3 -m stellaris_patcher check-update --accept  # 8. once rev
    | `diffs/` | For each mod copy of a changed game file: `…__game.diff` is what the update changed, `…__<mod>.diff` is the mod's copy against the new game file |
    | `notes/` | Release announcements in full, from the baseline or from the oldest mod's update in "Older mod copies", whichever is earlier. An announcement counts if its title names a version, or a heading names one or says "release notes" or "patch notes", or it has a Modding section ([decision 70](decisions.md)) |
    | `game-files-changed.txt` | Every changed game text file |
+   | `check.json` | What the check covers, for step 8. Nothing to read |
 
 2. **Read `check.md`, top to bottom.**
 
@@ -73,11 +74,16 @@ PYTHONPATH=src python3 -m stellaris_patcher check-update --accept  # 8. once rev
    Cold Steel. Don't ask whether the game and the launcher are closed: they
    always are when the user asks ([decision 65](decisions.md)).
 
-8. **Accept the check.** `check-update --accept` saves the game and every
-   mod as they are now, as the next check's baseline. It also marks every
-   finding as reviewed: undefined variables, older mod copies and names from
-   the notes ([decision 30](decisions.md)). Accept once the report is
-   written, and after a mod update too, even if nothing needed doing.
+8. **Accept the check you read.** `check-update --accept <folder>` takes the
+   check's folder, which step 1 prints. It saves the game and every mod as
+   the next check's baseline, and marks every finding in that check as
+   reviewed: undefined variables, older mod copies and names from the notes
+   ([decision 30](decisions.md)). Accept once the report is written, and
+   after a mod update too, even if nothing needed doing.
+
+   **It's refused if the game or a mod changed since the check**, as Steam
+   can update a mod while the report is written. It names what changed. Run
+   the check again, add what's new to the report, and accept the new folder.
 
    **The next check doesn't analyse a reviewed finding again.** An older
    copy comes back as new only when its copy, the copy it replaces or the

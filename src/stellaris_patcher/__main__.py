@@ -4,7 +4,7 @@ python3 -m stellaris_patcher cold-steel-mix                  # show what it woul
 python3 -m stellaris_patcher cold-steel-mix --write          # write the mod and link it
 python3 -m stellaris_patcher cold-steel-mix --write --add-to-playset [--cold-steel-closed]
 python3 -m stellaris_patcher check-update [--notes]           # after an update: what changed
-python3 -m stellaris_patcher check-update --accept            # once reviewed: the new baseline
+python3 -m stellaris_patcher check-update --accept <folder>   # once read: the new baseline
 """
 
 import argparse
@@ -53,13 +53,19 @@ def main(argv: list[str] | None = None) -> int:
     update.add_argument("--notes", action="store_true", help="also fetch Steam's patch notes")
     update.add_argument(
         "--accept",
-        action="store_true",
-        help="save the game and mods as they are now, as the baseline for the next check",
+        type=Path,
+        metavar="FOLDER",
+        help="accept the check in this folder, once read, as the baseline for the next one. "
+        "Refused if the game or a mod changed since",
     )
     update.add_argument("--out", type=Path, help="the folder for the check (default: in ~/.cache)")
     args = parser.parse_args(argv)
     if args.command == "check-update":
-        return _check_update(args.notes, args.accept, args.out)
+        if args.accept is not None:
+            if args.notes or args.out:
+                parser.error("--accept takes a check already made: no --notes or --out")
+            return _accept(args.accept.expanduser())
+        return _check_update(args.notes, args.out)
     return _cold_steel_mix(args.write, args.add_to_playset, args.cold_steel_closed)
 
 
@@ -73,8 +79,32 @@ def _playset() -> tuple[Game, PlaysetFile, Playset] | None:
     return game, book, found[0]
 
 
-def _check_update(fetch_notes: bool, accept: bool, out: Path | None) -> int:
-    """Reads only, except our own snapshots (--accept) and the check folder."""
+def _accept(folder: Path) -> int:
+    """Makes the check in `folder` the baseline. Only what that check showed
+    counts as reviewed, so it's refused once the game or a mod has changed."""
+    seen = check.load_seen(folder)
+    if seen is None:
+        print(f"{shown(folder)} has no check to accept. Run check-update, and read it first.")
+        return 1
+    found = _playset()
+    if found is None:
+        return 1
+    game, _, playset = found
+    layers = Layers.for_playset(playset, game, skip=cold_steel_mix.own_keys(game))
+    try:
+        saved = snapshot.accept(layers, game, playset.name, seen.known, seen.layers)
+    except snapshot.ChangedError as changed:
+        print(f"Not accepted. Changed since that check: {changed}.")
+        print("Run check-update again, and read what's new.")
+        return 1
+    print(f"Baseline saved: {len(saved.layers)} layers, game {saved.game_version}.")
+    print(f"{len(saved.known)} findings marked as reviewed.")
+    print(f"In {shown(snapshot.snapshots_dir())}. The next check compares with it.")
+    return 0
+
+
+def _check_update(fetch_notes: bool, out: Path | None) -> int:
+    """Reads only, except our kept notes (--notes) and the check folder."""
     found = _playset()
     if found is None:
         return 1
@@ -92,20 +122,13 @@ def _check_update(fetch_notes: bool, accept: bool, out: Path | None) -> int:
     patch = mods_dir() / cold_steel_mix.FOLDER
     fixes = cold_steel_mix.plan(layers)
     report = check.check(layers, game, base, fixes, record, updated, kept, patch)
-    if accept:
-        # Every finding there now counts as reviewed: the next check shows it
-        # again only once one of its copies changes.
-        saved = snapshot.accept(layers, game, playset.name, check.reviewed(report))
-        print(f"Baseline saved: {len(saved.layers)} layers, game {saved.game_version}.")
-        print(f"{len(saved.known)} findings marked as reviewed.")
-        print(f"In {shown(snapshot.snapshots_dir())}. The next check compares with it.")
-        return 0
     folder = out or cache_dir() / "checks" / datetime.now().strftime("%Y-%m-%d_%H%M")
     written = check.write(report, folder)
     print(check.render(report).split("\n## ", 1)[0].rstrip())
     print(f"\nThe whole check: {shown(written)}")
     if base is None:
-        print("No baseline yet. After reviewing, run check-update --accept.")
+        print("No baseline yet.")
+    print(f"Once it's read: check-update --accept {shown(folder)}")
     return 0
 
 

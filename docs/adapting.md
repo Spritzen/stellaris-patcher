@@ -102,7 +102,7 @@ and empty the rest:
 | | `FIXES`, `FIX_GROUPS`, `LEFT_TO_AUTHORS`, `NEEDS`: empty to start |
 
 Then point [\_\_main\_\_.py](../src/stellaris_patcher/__main__.py) at it. It
-names `cold_steel_mix` in `_playset()`, `_check_update()` and
+names `cold_steel_mix` in `_playset()`, `_accept()`, `_check_update()` and
 `_cold_steel_mix()`. Rename the `cold-steel-mix` command to match.
 
 Copy [patch-icon.svg](../src/stellaris_patcher/data/patch-icon.svg) for your

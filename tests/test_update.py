@@ -1,11 +1,13 @@
 import os
 import zipfile
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from stellaris_patcher.coldsteel.records import Playset, PlaysetEntry
+from stellaris_patcher import __main__ as cli
+from stellaris_patcher.coldsteel.records import Playset, PlaysetEntry, PlaysetFile
 from stellaris_patcher.paradox.game import Game
 from stellaris_patcher.paradox.workshop import manifest_path, update_times
 from stellaris_patcher.patchmod.cold_steel_mix import Outcome
@@ -358,6 +360,65 @@ def test_accepting_a_check_marks_its_findings_as_reviewed(game: Game) -> None:
     assert not any(name.startswith("older__") for name in report.diffs)
     assert report.notes == []  # read already, with the copies they were matched to
     assert "0 new, 1 reviewed" in check.render(report)
+
+
+@pytest.fixture
+def run_check(game: Game, monkeypatch: pytest.MonkeyPatch) -> Callable[..., int]:
+    """Runs check-update on a playset of the game and one mod."""
+    _layers(game, {GAME: dict(OLD_GAME), "workshop:1": dict(MOD)})
+    playset = Playset("p1", "Mix", (PlaysetEntry("workshop:1"),))
+    monkeypatch.setattr(cli, "_playset", lambda: (game, PlaysetFile(playsets=[playset]), playset))
+    return lambda *args: cli.main(["check-update", *map(str, args)])
+
+
+def test_accept_takes_the_check_that_was_read(
+    game: Game, tmp_path: Path, run_check: Callable[..., int]
+) -> None:
+    _put(game.workshop_dir / "1", {"common/buildings/b.txt": "b = { cost = @missing }\n"})
+    assert run_check("--out", tmp_path / "read") == 0
+    assert run_check("--accept", tmp_path / "read") == 0
+    base = snapshot.load_baseline()
+    assert base is not None
+    assert base.known == ("@missing workshop:1 common/buildings/b.txt",)
+
+
+def test_accept_is_refused_once_a_mod_changed_after_the_check(
+    game: Game,
+    tmp_path: Path,
+    run_check: Callable[..., int],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run_check("--out", tmp_path / "read")
+    # Steam updates the mod while the report is written.
+    _put(game.workshop_dir / "1", {"common/buildings/b.txt": "b = { cost = @missing }\n"})
+    assert run_check("--accept", tmp_path / "read") == 1
+    assert "Changed since that check: workshop:1." in capsys.readouterr().out
+    assert not snapshot.snapshots_dir().exists()
+
+    # The next check shows it, and can be accepted.
+    run_check("--out", tmp_path / "again")
+    assert "`@missing` in workshop:1" in (tmp_path / "again/check.md").read_text("utf-8")
+    assert run_check("--accept", tmp_path / "again") == 0
+
+
+def test_accept_names_a_mod_added_or_taken_out_since_the_check(game: Game) -> None:
+    both = _layers(game, {GAME: dict(OLD_GAME), "workshop:1": dict(MOD), "workshop:2": dict(MOD)})
+    one = Layers.for_playset(Playset("p1", "Mix", (PlaysetEntry("workshop:1"),)), game)
+    stamps = check.check(both, game, None, []).stamps
+    with pytest.raises(snapshot.ChangedError, match=r"^workshop:2$"):
+        snapshot.accept(one, game, "Mix", [], stamps)
+    with pytest.raises(snapshot.ChangedError, match=r"^workshop:2$"):
+        snapshot.accept(both, game, "Mix", [], check.check(one, game, None, []).stamps)
+    assert snapshot.load_baseline() is None
+
+
+def test_accept_needs_a_check_folder(
+    tmp_path: Path, run_check: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run_check("--accept", tmp_path) == 1
+    assert "has no check to accept" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        run_check("--accept", tmp_path, "--notes")
 
 
 def test_a_release_is_told_by_its_title_its_headings_or_a_modding_section() -> None:
