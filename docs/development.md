@@ -10,7 +10,7 @@ done.
 | `make format` | Fixes formatting and the lint issues ruff can fix itself |
 | `make test` | Runs the tests |
 | `make docs` | Checks that every link in the docs points at a real file and heading |
-| `make check-install` | Checks the patch's fixes against the installed game and mods. Not part of `make check` |
+| `make check-install` | Checks the patch's fixes and the merge rules against the installed game and mods. Not part of `make check` |
 
 GitHub runs `make check` too, on every pull request and every push to `main`
 ([check.yml](../.github/workflows/check.yml), [decision 36](decisions.md)).
@@ -19,8 +19,10 @@ GitHub runs `make check` too, on every pull request and every push to `main`
 what Steam last installed**, so a mod update can fail it with no change here
 ([decision 80](decisions.md)). Then an update has ended a fix or broken it:
 [drop it or mend it](patches/cold-steel-mix.md#drop-a-fix), once the user
-agrees. Run it after adding or changing a fix, before a build, and after an
-update.
+agrees. Or the game has a folder whose objects
+[merge_rules.json](../src/stellaris_patcher/data/merge_rules.json) can't tell
+apart: give its row the field that names them. Run it after adding or
+changing a fix, before a build, and after an update.
 
 To build a patch mod, see [patches/cold-steel-mix.md](patches/cold-steel-mix.md). After
 a game or mod update, see [update-check.md](update-check.md).

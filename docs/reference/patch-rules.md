@@ -29,6 +29,11 @@ wins depends on the game folder.** These rules were tested in game on
   it does a building, where the last wins. The patch ships each trait copy
   first and last until a check in game settles it
   ([decision 71](../decisions.md)).
+- **Some `common/` folders name each object by a field inside it**, because
+  every block has the same name, such as `ship_design = { name = "…" }`. Their
+  rows say which field. The update check skips a block that gets its name from
+  an inline script: 112 of the game's component templates and 13 of its
+  message types in 4.6.2.
 - **Graphics files (`.gfx`, `.gui`, `.asset`) define objects by their
   `name = …` field.** Pictures and sounds clash only as whole files.
 

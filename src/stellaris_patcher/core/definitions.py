@@ -81,7 +81,8 @@ def read_definitions(path: str, data: bytes, rule: Rule, language: str) -> tuple
             for e in scan(data):
                 if e.key in _NOT_OBJECTS:
                     continue
-                name = value_of(data, e, field) if e.block else None
+                # The game writes KEY in capitals for three of its special projects.
+                name = value_of(data, e, field) or value_of(data, e, field.upper())
                 if name:
                     found.append(_definition(folder, _text(name), data, e))
             return tuple(found)
