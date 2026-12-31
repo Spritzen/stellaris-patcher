@@ -73,7 +73,7 @@ skill knows its steps and its safety rules.
 
 | When | Type | Claude does | You do |
 |---|---|---|---|
-| You want the patch built, or a fix changed | `/build-patch` | Shows which fixes are written and which are left out, then builds the mod and links it into the game | Have the game and launcher closed: Claude doesn't ask. Then rebuild the playset in Cold Steel |
+| You want the patch built, or a fix changed | `/build-patch` | Shows which fixes are written and which are left out, then builds the mod and links it into the game | Have the game and launcher closed: Claude doesn't ask. Then run `/commit`, and rebuild the playset in Cold Steel |
 | You've played | `/game-report` | Reads the error log, traces each entry to its mod, writes a report and proposes fixes | Say how long you played, new game or save, and anything that looked wrong |
 | Stellaris or a mod updated | `/update-check` | Compares the game and mods with the last check, reads the patch notes, writes a report and proposes fixes | Read the report's "What to do next" and say which fixes you want |
 | You agree to a fix | `/add-fix` | Writes the fix, its tests and its docs | Then run `/build-patch` |
@@ -84,10 +84,16 @@ skill knows its steps and its safety rules.
 The work goes round in a loop:
 
 ```
-play ─► /game-report ─► you agree ─► /add-fix ─► /build-patch ─► rebuild in Cold Steel ─► play
-                            ▲
-Stellaris or a mod updates ─► /update-check
+play ─► /game-report ─────────┐
+                              ├─► you agree ─► /add-fix ─► /build-patch ─► /commit ─► rebuild in Cold Steel ─► play
+an update ─► /update-check ───┘                                               │
+                                                                              └─► to upload: /patch-notes ─► upload ─► /commit
 ```
+
+**If a report needs no fix, go straight to `/commit`.** Commit before
+`/patch-notes`: the notes list what changed on `main`, and the upload's record
+names the commit it was built from. Claude ends each task by suggesting the
+next step, from the table in [CLAUDE.md](CLAUDE.md#what-comes-next).
 
 ## Your first build
 
